@@ -745,7 +745,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 builder: (context, child) {
                   return MediaQuery(
                     // Barre « Appel en cours » quand l'écran d'appel est réduit.
-                    child: OngoingCallBanner(child: child!),
+                    // TapShield : pas de 2e appui sur la page qui vient de s'ouvrir.
+                    child: OngoingCallBanner(child: TapShield(child: child!)),
                     data: MediaQuery.of(context)
                         .copyWith(textScaler: TextScaler.linear(1.0)),
                   );
