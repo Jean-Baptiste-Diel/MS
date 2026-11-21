@@ -952,11 +952,14 @@ Future<bool> setArtisanAvailability(bool isAvailable) async {
 /// POST /api/artisans/location — position du prestataire libre (app ouverte),
 /// affichée aux clients qui cherchent un prestataire.
 Future<void> postArtisanLocation(double latitude, double longitude) async {
-  await handleResponse(await buildHttpResponse(
+  final response = await buildHttpResponse(
     'artisans/location',
     request: {'latitude': latitude, 'longitude': longitude},
     method: HttpMethodType.POST,
-  ));
+  );
+  // 204 : position enregistrée, réponse vide (pas de JSON à lire).
+  if (response.statusCode == 204) return;
+  await handleResponse(response);
 }
 
 /// GET /api/orders/{id}/nearby-artisans — écran de recherche du client :
@@ -1065,8 +1068,9 @@ Future<MisonActionResponse> artisanAcceptOrder(String orderId) async {
     );
     final result = MisonActionResponse.fromJson(await handleResponse(response));
     _orderChanged(orderId);
-    // Message audio à écouter obligatoirement juste après l'acceptation.
-    Future.delayed(const Duration(milliseconds: 300), showAfterAcceptAudio);
+    // Message audio à écouter obligatoirement juste après l'acceptation,
+    // puis la page de la commande.
+    Future.delayed(const Duration(milliseconds: 300), () => showAfterAcceptAudioThenOrder(orderId));
     return result;
   } catch (e) {
     throw e;

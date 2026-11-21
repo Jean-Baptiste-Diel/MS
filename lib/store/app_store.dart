@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import 'package:mobx/mobx.dart';
 import 'package:nb_utils/nb_utils.dart';
 
-import '../network/rest_apis.dart';
 import '../utils/common.dart';
 
 part 'app_store.g.dart';
@@ -147,11 +146,9 @@ abstract class _AppStore with Store {
 
   @action
   Future<void> setUserWalletAmount() async {
-    if (isLoggedIn) {
-      userWalletAmount = await getUserWalletBalance();
-    } else {
-      userWalletAmount = 0.0;
-    }
+    // Pas de porte-monnaie dans MISON : le serveur n'a pas
+    // /api/user-wallet-balance (404 à chaque ouverture).
+    userWalletAmount = 0.0;
   }
 
   @action

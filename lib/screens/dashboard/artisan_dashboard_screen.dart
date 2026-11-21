@@ -868,7 +868,7 @@ class _DashboardBodyState extends State<_DashboardBody> {
           child: _WeekCard(
             earnings: _weekEarnings(missions),
             counters: [
-              _Counter('Total', total, _headerDark, _filter == _StatFilter.total, () => _toggleFilter(_StatFilter.total)),
+              _Counter('Total', total, _brandGold, _filter == _StatFilter.total, () => _toggleFilter(_StatFilter.total)),
               _Counter('En cours', enCours, in_progress, _filter == _StatFilter.enCours, () => _toggleFilter(_StatFilter.enCours)),
               _Counter('Terminées', terminees, completed, _filter == _StatFilter.terminees, () => _toggleFilter(_StatFilter.terminees)),
               _Counter('Annulées', annulees, rejected, _filter == _StatFilter.annulees, () => _toggleFilter(_StatFilter.annulees)),
@@ -1152,29 +1152,51 @@ class _WeekCard extends StatelessWidget {
             ],
           ),
           const Divider(height: 24),
+          // Une case par compteur : fond de sa couleur, nombre centré en gras.
+          // Compteur choisi (liste filtrée) : bordure de sa couleur.
           Row(
             children: [
-              for (final c in counters)
+              for (var i = 0; i < counters.length; i++) ...[
+                if (i > 0) 8.width,
                 Expanded(
-                  child: GestureDetector(
-                    onTap: c.onTap,
-                    behavior: HitTestBehavior.opaque,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('${c.value}', style: boldTextStyle(size: 18, color: c.color)),
-                          // Compteur choisi (liste filtrée) : libellé en gras de sa couleur.
-                          Text(
-                            c.label,
-                            style: c.selected ? boldTextStyle(size: 12, color: c.color) : secondaryTextStyle(size: 12),
-                          ),
-                        ],
+                  child: Material(
+                    color: counters[i].color.withValues(alpha: 0.12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: counters[i].selected ? counters[i].color : Colors.transparent,
+                        width: 1.5,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: counters[i].onTap,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                        child: Column(
+                          children: [
+                            Text(
+                              '${counters[i].value}',
+                              textAlign: TextAlign.center,
+                              style: boldTextStyle(size: 22, color: counters[i].color),
+                            ),
+                            4.height,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                counters[i].label,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                style: boldTextStyle(size: 12, color: counters[i].color),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
+              ],
             ],
           ),
         ],

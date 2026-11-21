@@ -67,6 +67,8 @@ import 'model/category_model.dart';
 import 'model/coupon_list_model.dart';
 import 'model/dashboard_model.dart';
 import 'model/shop_model.dart';
+import 'utils/double_tap_guard.dart';
+import 'utils/patch_updater.dart';
 
 //region Handle Background Firebase Message
 @pragma('vm:entry-point')
@@ -657,6 +659,9 @@ void main() async {
   RemoteMedia.sync();
 
   runApp(MyApp());
+  // Correctifs Shorebird : vérifiés aussi au retour dans l'app, puis
+  // invitation à fermer / rouvrir MISON quand un correctif est prêt.
+  PatchUpdater.instance.start();
 }
 
 class MyApp extends StatefulWidget {
@@ -723,6 +728,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               builder: (_) => MaterialApp(
                 debugShowCheckedModeBanner: false,
                 navigatorKey: navigatorKey,
+                // Double appui : pas deux fois la même fenêtre ou page.
+                navigatorObservers: [DoubleTapRouteGuard()],
                 home: SplashScreen(),
                 theme: AppTheme.lightTheme(color: snap.data),
                 darkTheme: AppTheme.darkTheme(color: snap.data),

@@ -4,6 +4,7 @@ import 'package:booking_system_flutter/component/mison_audio_sheet.dart';
 import 'package:booking_system_flutter/main.dart' show appStore;
 import 'package:booking_system_flutter/utils/constant.dart' show USER_TYPE_PROVIDER;
 import 'package:booking_system_flutter/network/rest_apis.dart' show getMisonOrders;
+import 'package:booking_system_flutter/screens/booking/mison_order_detail_screen.dart' show MisonOrderDetailScreen;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:nb_utils/nb_utils.dart';
 
@@ -15,7 +16,14 @@ bool _mandatoryAudioOpen = false;
 bool get isAfterAcceptAudioOpen => _mandatoryAudioOpen;
 
 /// Ouvrier, juste après avoir accepté une commande : message audio à écouter
-/// en entier (le panneau ne se ferme pas avant la fin).
+/// en entier, puis la page de la commande pour faire la suite (acceptée
+/// depuis l'accueil ; déjà ouverte : rien de plus).
+Future<void> showAfterAcceptAudioThenOrder(String orderId) async {
+  await showAfterAcceptAudio();
+  await MisonOrderDetailScreen.openOnce(navigatorKey.currentState, orderId);
+}
+
+/// Message audio à écouter en entier (le panneau ne se ferme pas avant la fin).
 Future<void> showAfterAcceptAudio() async {
   final context = navigatorKey.currentContext;
   if (context == null || _mandatoryAudioOpen) return;

@@ -181,7 +181,6 @@ class _SignInScreenState extends State<SignInScreen> {
       await setValue(IS_REMEMBERED, isRemember);
       await appStore.setLoginType(LOGIN_TYPE_USER);
 
-      authService.verifyFirebaseUser();
       TextInput.finishAutofillContext();
 
       onLoginSuccessRedirection();
@@ -428,7 +427,6 @@ class _SignInScreenState extends State<SignInScreen> {
             refreshToken: loginResponse.refreshToken);
         appStore.setLoginType(LOGIN_TYPE_GOOGLE);
 
-        authService.verifyFirebaseUser();
 
         onLoginSuccessRedirection();
         appStore.setLoading(false);
@@ -467,7 +465,6 @@ class _SignInScreenState extends State<SignInScreen> {
           appStore.setLoginType(LOGIN_TYPE_APPLE);
 
           appStore.setLoading(false);
-          authService.verifyFirebaseUser();
 
           onLoginSuccessRedirection();
         }).catchError((e) {

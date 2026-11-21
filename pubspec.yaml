@@ -81,6 +81,7 @@ dependencies:
   in_app_update: ^4.2.3
   video_player: ^2.14.1
   flutter_native_contact_picker: ^0.0.13
+  shorebird_code_push: ^2.0.7
 
 
 dev_dependencies:

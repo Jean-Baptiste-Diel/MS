@@ -51,7 +51,7 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                           isSelected: _selected == 'WORKER',
                           assetIcon: ic_artisan,
                           title: 'Ouvrier / Prestataire',
-                          tag: 'Je propose des services',
+                          tag: 'Je suis ouvrier',
                           description:
                               'Plombier, électricien, peintre… Rejoignez le réseau MISON, '
                               'recevez des demandes clients dans votre zone et gérez vos chantiers depuis l\'app.',
@@ -69,8 +69,8 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                           type: 'INDIVIDUAL',
                           isSelected: _selected == 'INDIVIDUAL',
                           assetIcon: ic_profile2,
-                          title: 'Particulier',
-                          tag: 'Je cherche un prestataire',
+                          title: 'Client',
+                          tag: 'Je suis client',
                           description:
                               'Trouvez un professionnel de confiance près de chez vous en quelques secondes, '
                               'suivez son arrivée et payez en toute sécurité une fois le travail terminé.',
@@ -339,16 +339,6 @@ class _ProfileCard extends StatelessWidget {
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: 0.1,
-                              ),
-                            ),
-                            6.height,
-                            Text(
-                              title,
-                              style: TextStyle(
-                                color: appTextPrimaryColor,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                height: 1.1,
                               ),
                             ),
                           ],

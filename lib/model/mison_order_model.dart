@@ -80,8 +80,9 @@ class MisonOrder {
   int? materialsPrice;
   String priceProposedBy = ''; // 'client' ou 'artisan'
 
-  /// Client et ouvrier ont discuté (messages des deux côtés ou appel décroché) :
-  /// l'ouvrier peut alors proposer un prix. Ancien serveur sans ce champ : true.
+  /// Plus de discussion obligatoire avant d'entrer le prix (le délai de mise à
+  /// jour après un appel laissait le bouton grisé) : toujours true. Le champ
+  /// has_discussed du serveur est ignoré.
   bool hasDiscussed = true;
 
   /// Commande passée depuis la carte à ce prestataire, en attente de sa réponse.
@@ -181,7 +182,6 @@ class MisonOrder {
           ? num.tryParse(json['materials_price']?.toString() ?? '')?.round()
           : null
       ..priceProposedBy = json['price_proposed_by']?.toString() ?? ''
-      ..hasDiscussed = json['has_discussed'] != false
       ..directRequest = json['direct_request'] == true
       ..agreedPrice = num.tryParse(json['agreed_price']?.toString() ?? '')?.round()
       ..priceAgreementRequired = json['price_agreement_required'] == true

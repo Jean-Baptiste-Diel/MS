@@ -106,7 +106,7 @@ pw.Widget _zigZag(double width) => pw.CustomPaint(
     );
 
 /// Construit la facture PDF d'une commande terminée.
-/// Même facture pour le client et le prestataire : main d'œuvre + frais de service.
+/// Même facture pour le client et le prestataire : prix de la prestation + frais de service.
 Future<Uint8List> buildOrderInvoicePdf(MisonOrder order) async {
   Future<pw.Font> font(String weight) async =>
       pw.Font.ttf(await rootBundle.load('assets/fonts/invoice/NotoSans-$weight.ttf'));
@@ -233,7 +233,7 @@ Future<Uint8List> buildOrderInvoicePdf(MisonOrder order) async {
           child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
             pw.Text('Service', style: st(regular, 10, _grey)),
             pw.Text(order.service?.name ?? '-', style: st(bold, 13.5)),
-            pw.Text("Main d'œuvre", style: st(regular, 10, _grey)),
+            pw.Text("Prix de la prestation", style: st(regular, 10, _grey)),
           ]),
         ),
       ]),
@@ -257,7 +257,7 @@ Future<Uint8List> buildOrderInvoicePdf(MisonOrder order) async {
               cell('Montant', f: semi, color: _grey, align: pw.TextAlign.right),
             ],
           ),
-          row("Main d'œuvre", price),
+          row("Prix de la prestation", price),
           row('Frais de service', serviceFee),
         ],
       ),

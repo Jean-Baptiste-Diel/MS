@@ -98,6 +98,10 @@ Widget _secondaryButton({required String label, required VoidCallback? onPressed
 
 // ── Confirmation générique ───────────────────────────────────────────────────
 
+/// Fenêtre de confirmation déjà ouverte : un deuxième appui rapide n'en
+/// ouvre pas une autre par-dessus.
+bool _confirmSheetOpen = false;
+
 /// Confirmation d'une action (accepter, démarrer, se désister…), style Mison.
 /// [danger] : bouton et icône rouges. Retourne true si l'utilisateur confirme.
 Future<bool> showMisonConfirmSheet(
@@ -109,30 +113,36 @@ Future<bool> showMisonConfirmSheet(
   String cancelLabel = 'Annuler',
   bool danger = false,
 }) async {
-  final color = danger ? _dangerRed : kMisonGold;
-  final confirmed = await showModalBottomSheet<bool>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) => _sheetFrame(sheetContext, children: [
-      _sheetIcon(icon, color),
-      16.height,
-      Text(title, textAlign: TextAlign.center, style: boldTextStyle(size: 20, color: kMisonDark)),
-      8.height,
-      Text(subtitle, textAlign: TextAlign.center, style: secondaryTextStyle(size: 14)),
-      24.height,
-      _primaryButton(
-        label: confirmLabel,
-        color: color,
-        onPressed: () => Navigator.pop(sheetContext, true),
-      ),
-      10.height,
-      _secondaryButton(
-        label: cancelLabel,
-        onPressed: () => Navigator.pop(sheetContext, false),
-      ),
-    ]),
-  );
-  return confirmed ?? false;
+  if (_confirmSheetOpen) return false;
+  _confirmSheetOpen = true;
+  try {
+    final color = danger ? _dangerRed : kMisonGold;
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _sheetFrame(sheetContext, children: [
+        _sheetIcon(icon, color),
+        16.height,
+        Text(title, textAlign: TextAlign.center, style: boldTextStyle(size: 20, color: kMisonDark)),
+        8.height,
+        Text(subtitle, textAlign: TextAlign.center, style: secondaryTextStyle(size: 14)),
+        24.height,
+        _primaryButton(
+          label: confirmLabel,
+          color: color,
+          onPressed: () => Navigator.pop(sheetContext, true),
+        ),
+        10.height,
+        _secondaryButton(
+          label: cancelLabel,
+          onPressed: () => Navigator.pop(sheetContext, false),
+        ),
+      ]),
+    );
+    return confirmed ?? false;
+  } finally {
+    _confirmSheetOpen = false;
+  }
 }
 
 // ── Signalement ─────────────────────────────────────────────────────────────

@@ -114,7 +114,6 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
         await api.saveUserData(response.userData!, refreshToken: response.refreshToken);
         if ((widget.password ?? '').isNotEmpty) await setValue(USER_PASSWORD, widget.password, print: false);
         await appStore.setLoginType(LOGIN_TYPE_USER);
-        authService.verifyFirebaseUser();
         appStore.setLoading(false);
         TopToast.show(message: response.message ?? language.accountVerifiedSuccessfully, type: TopToastType.success);
         if (!mounted) return;

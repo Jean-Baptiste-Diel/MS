@@ -85,8 +85,21 @@ class _MisonConfirmBookingScreenState
     }
   }
 
+  /// Un seul appui pris en compte : sans ce verrou, deux appuis rapides
+  /// ouvraient deux fois la note de MISON (avant que _isLoading passe à true).
+  bool _confirming = false;
+
   Future<void> _confirm() async {
-    if (_isLoading) return;
+    if (_isLoading || _confirming) return;
+    _confirming = true;
+    try {
+      await _doConfirm();
+    } finally {
+      _confirming = false;
+    }
+  }
+
+  Future<void> _doConfirm() async {
     // Note de MISON avant de valider (règles dans showClientOrderAudio).
     if (!await showClientOrderAudio(context) || !mounted) return;
     setState(() => _isLoading = true);

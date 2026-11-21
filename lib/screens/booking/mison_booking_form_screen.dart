@@ -49,6 +49,10 @@ class _MisonBookingFormScreenState extends State<MisonBookingFormScreen> {
   // Date/Time selection
   bool isImmediateService = true; // "Tout de suite" vs "Plus tard"
   DateTime? selectedDate;
+  /// Semaine affichée dans le calendrier (0 = cette semaine), jusqu'à
+  /// [_kMaxWeeks] semaines plus loin.
+  int _weekOffset = 0;
+  static const int _kMaxWeeks = 12;
   TimeOfDay? selectedTime;
 
   bool _isLocatingZone = false;
@@ -342,7 +346,6 @@ class _MisonBookingFormScreenState extends State<MisonBookingFormScreen> {
     super.dispose();
   }
 
-  // ignore: unused_element
   void _selectDate() async {
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -366,6 +369,12 @@ class _MisonBookingFormScreenState extends State<MisonBookingFormScreen> {
     if (picked != null) {
       setState(() {
         selectedDate = picked;
+        // Le calendrier de la semaine se place sur la date choisie.
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
+        final thisWeek = today.subtract(Duration(days: today.weekday % 7));
+        final day = DateTime(picked.year, picked.month, picked.day);
+        _weekOffset = (day.difference(thisWeek).inDays ~/ 7).clamp(0, _kMaxWeeks);
       });
     }
   }
@@ -615,21 +624,27 @@ class _MisonBookingFormScreenState extends State<MisonBookingFormScreen> {
           style: boldTextStyle(size: 16),
         ),
         12.height,
-        // Month navigation
+        // Navigation de semaine en semaine (jusqu'à 12 semaines), et
+        // « Autre date » pour choisir dans un calendrier complet.
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             IconButton(
               icon: const Icon(Icons.chevron_left),
-              onPressed: () {},
+              tooltip: 'Semaine précédente',
+              onPressed: _weekOffset > 0 ? () => setState(() => _weekOffset--) : null,
             ),
-            Text(
-              DateFormat('MMMM', 'fr_FR').format(selectedDate ?? DateTime.now()).capitalizeFirstLetter(),
-              style: boldTextStyle(),
+            Expanded(
+              child: Text(
+                _weekLabel(),
+                textAlign: TextAlign.center,
+                style: boldTextStyle(),
+              ),
             ),
             IconButton(
               icon: const Icon(Icons.chevron_right),
-              onPressed: () {},
+              tooltip: 'Semaine suivante',
+              onPressed: _weekOffset < _kMaxWeeks ? () => setState(() => _weekOffset++) : null,
             ),
           ],
         ),
@@ -642,15 +657,37 @@ class _MisonBookingFormScreenState extends State<MisonBookingFormScreen> {
               .toList(),
         ),
         8.height,
-        // Calendar (simplified - shows current week)
         _buildWeekCalendar(),
+        4.height,
+        Center(
+          child: TextButton.icon(
+            onPressed: _selectDate,
+            icon: const Icon(Icons.calendar_month_rounded, size: 18, color: kMisonGold),
+            label: Text('Autre date', style: boldTextStyle(size: 14, color: kMisonGold)),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildWeekCalendar() {
+  /// Premier jour (dimanche) de la semaine affichée.
+  DateTime _shownWeekStart() {
     final now = DateTime.now();
-    final startOfWeek = now.subtract(Duration(days: now.weekday % 7));
+    final today = DateTime(now.year, now.month, now.day);
+    return today.subtract(Duration(days: today.weekday % 7)).add(Duration(days: 7 * _weekOffset));
+  }
+
+  /// « Novembre » ou « Novembre – Décembre » si la semaine change de mois.
+  String _weekLabel() {
+    final start = _shownWeekStart();
+    final end = start.add(const Duration(days: 6));
+    String month(DateTime d) => DateFormat('MMMM', 'fr_FR').format(d).capitalizeFirstLetter();
+    final year = end.year != DateTime.now().year ? ' ${end.year}' : '';
+    return start.month == end.month ? '${month(start)}$year' : '${month(start)} – ${month(end)}$year';
+  }
+
+  Widget _buildWeekCalendar() {
+    final startOfWeek = _shownWeekStart();
     
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,

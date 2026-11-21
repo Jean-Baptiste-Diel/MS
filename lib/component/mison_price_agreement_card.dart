@@ -383,10 +383,10 @@ class _MisonPriceAgreementCardState extends State<MisonPriceAgreementCard> {
   }
 }
 
-/// Prix proposé : main-d'œuvre et matériel à acheter (facultatif).
+/// Prix proposé : prix de la prestation et matériel à acheter (facultatif).
 typedef _PriceInput = ({int price, int? materials});
 
-/// Saisie du prix proposé : main-d'œuvre, puis matériel à acheter
+/// Saisie du prix proposé : prix de la prestation, puis matériel à acheter
 /// (facultatif). Retourne les montants (FCFA) ou null si annulé.
 /// [onGoFirst] : petite flèche discrète en bas, pour aller voir chez le
 /// client avant de fixer le prix (la page se ferme, puis l'action est lancée).
@@ -403,7 +403,7 @@ Future<_PriceInput?> _askPrice(BuildContext context,
       void submit() {
         final value = amount(ctrl);
         if (value == null || value <= 0) {
-          TopToast.show(message: 'Veuillez saisir le prix de la main-d\u2019œuvre');
+          TopToast.show(message: 'Veuillez saisir le prix de la prestation');
           return;
         }
         final materials = MisonOrder.materialsEnabled ? amount(materialsCtrl) : null;
@@ -444,10 +444,10 @@ Future<_PriceInput?> _askPrice(BuildContext context,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(counter ? 'VOTRE CONTRE-PROPOSITION' : 'PRIX DE LA MAIN-D\u2019ŒUVRE',
+                      Text(counter ? 'VOTRE CONTRE-PROPOSITION' : 'PRIX DE LA PRESTATION',
                           style: boldTextStyle(size: 15, color: kMisonGold, letterSpacing: 0.3)),
                       6.height,
-                      // Main-d'œuvre, saisie en grand
+                      // Prix de la prestation, saisi en grand
                       TextField(
                         controller: ctrl,
                         autofocus: true,

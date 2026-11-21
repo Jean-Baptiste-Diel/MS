@@ -148,6 +148,7 @@ class _MisonOrderDetailScreenState extends State<MisonOrderDetailScreen> with Wi
     MisonOrderDetailScreen._open.update(widget.orderId, (n) => n + 1, ifAbsent: () => 1);
     WidgetsBinding.instance.addObserver(this);
     StepSheets.changes.addListener(_onStepSheetsChanged);
+    StepSheets.opened.addListener(_onStepSheetOpened);
     init();
     _paymentReturnSub = MisonOrderDetailScreen._paymentReturns.stream.listen((event) {
       final (id, success) = event;
@@ -189,6 +190,7 @@ class _MisonOrderDetailScreenState extends State<MisonOrderDetailScreen> with Wi
     }
     WidgetsBinding.instance.removeObserver(this);
     StepSheets.changes.removeListener(_onStepSheetsChanged);
+    StepSheets.opened.removeListener(_onStepSheetOpened);
     _stepReload?.cancel();
     super.dispose();
   }
@@ -230,6 +232,11 @@ class _MisonOrderDetailScreenState extends State<MisonOrderDetailScreen> with Wi
   /// Une page d'étape s'est fermée (ici ou sur un autre écran de la même
   /// commande) : la commande est rechargée, pour ne jamais rester sur un
   /// statut dépassé (ex. « Prix proposé » alors qu'il vient d'être validé).
+  /// Page d'étape ouverte : le bouton du bas de cette étape disparaît.
+  void _onStepSheetOpened() {
+    if (mounted) setState(() {});
+  }
+
   void _onStepSheetsChanged() {
     if (!mounted) return;
     setState(() {});
@@ -1816,8 +1823,8 @@ class _OrderDetailBody extends StatelessWidget {
                     onCall: onCall,
                     onChat: onChat,
                     onAgreedPrice: onAgreedPrice,
-                    // « Aller d'abord chez le client » : seulement avant le départ
-                    // (prix fixé sur place, validé avant de commencer).
+                    // Pas de flèche sous les 3 boutons : « aller voir d'abord »
+                    // est dans la fenêtre du prix.
                     onDepart: null,
                   )
                 else
@@ -1989,27 +1996,18 @@ class _PriceStepButtons extends StatelessWidget {
         // Flèche tout en bas : aller vérifier chez le client avant de fixer
         // le prix (le prix sera fixé sur place).
         if (onDepart != null) ...[
-          6.height,
-          InkWell(
-            onTap: onDepart,
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Text("Vérifier d'abord chez le client",
-                        style: boldTextStyle(size: 14, color: kMisonDark.withValues(alpha: 0.8))),
-                  ),
-                  8.width,
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: const BoxDecoration(color: kMisonGold, shape: BoxShape.circle),
-                    child: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
-                  ),
-                ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: InkWell(
+              onTap: onDepart,
+              borderRadius: BorderRadius.circular(10),
+              // Juste une petite flèche grise, sans texte (même style que
+              // dans la fenêtre du prix).
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Icon(Icons.arrow_forward_rounded, size: 18,
+                    color: kMisonDark.withValues(alpha: 0.3),
+                    semanticLabel: "Aller chez le client"),
               ),
             ),
           ),
