@@ -1,11 +1,12 @@
 import 'package:booking_system_flutter/component/mison_app_bar.dart';
 import 'package:booking_system_flutter/screens/booking/mison_order_detail_screen.dart' show MisonOrderDetailScreen;
 import 'package:booking_system_flutter/network/rest_apis.dart';
+import 'package:booking_system_flutter/screens/chat/mison_order_chat_screen.dart' show MisonOrderChatScreen;
+import 'package:booking_system_flutter/utils/mison_call_utils.dart' show startMisonOrderCall;
 import 'package:booking_system_flutter/utils/top_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:nb_utils/nb_utils.dart';
 
-const Color _startGreen = Color(0xFF2E7D32);
 
 /// Panneau « Commencer la prestation » (même style que le panneau
 /// d'annulation) : un seul bouton, chargement pendant la requête. Il ne se ferme
@@ -22,8 +23,10 @@ Future<bool> showMisonStartPrestationSheet(BuildContext context, {required Strin
     // Prix pas encore validé alors qu'il doit l'être (prix fixé sur place,
     // client absent, accord obligatoire) : pas de « Commencer ». La commande
     // s'ouvre à la place, sur « Entrer le prix de la prestation ».
+    var clientName = '';
     try {
       final order = (await getMisonOrderDetail(orderId)).data;
+      clientName = order?.client?.fullName ?? '';
       if (order != null && !order.isPriceAgreed && (order.priceAtArrival || order.priceAgreementRequired)) {
         MisonOrderDetailScreen.openOnce(navigatorKey.currentState, orderId);
         return false;
@@ -32,13 +35,13 @@ Future<bool> showMisonStartPrestationSheet(BuildContext context, {required Strin
       // Pas de réseau : le panneau s'ouvre ; le serveur refusera s'il manque le prix.
     }
     if (!context.mounted) return false;
-    return await _showStartSheet(context, orderId: orderId);
+    return await _showStartSheet(context, orderId: orderId, clientName: clientName);
   } finally {
     misonStartSheetOpen = false;
   }
 }
 
-Future<bool> _showStartSheet(BuildContext context, {required String orderId}) async {
+Future<bool> _showStartSheet(BuildContext context, {required String orderId, String clientName = ''}) async {
   final started = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -46,14 +49,15 @@ Future<bool> _showStartSheet(BuildContext context, {required String orderId}) as
     isDismissible: false,
     enableDrag: false,
     backgroundColor: Colors.transparent,
-    builder: (_) => PopScope(canPop: false, child: _StartPrestationSheet(orderId: orderId)),
+    builder: (_) => PopScope(canPop: false, child: _StartPrestationSheet(orderId: orderId, clientName: clientName)),
   );
   return started ?? false;
 }
 
 class _StartPrestationSheet extends StatefulWidget {
   final String orderId;
-  const _StartPrestationSheet({required this.orderId});
+  final String clientName;
+  const _StartPrestationSheet({required this.orderId, this.clientName = ''});
 
   @override
   State<_StartPrestationSheet> createState() => _StartPrestationSheetState();
@@ -61,6 +65,38 @@ class _StartPrestationSheet extends StatefulWidget {
 
 class _StartPrestationSheetState extends State<_StartPrestationSheet> {
   bool _isLoading = false;
+
+  String get _peer => widget.clientName.trim().isNotEmpty ? widget.clientName.trim() : 'Client';
+
+  /// Arrivé mais il ne voit pas le client : il l'appelle ou lui écrit, la
+  /// page reste dessous (même boutons carrés que la fiche commande).
+  void _call() => startMisonOrderCall(context, orderId: widget.orderId, otherPartyName: _peer);
+
+  void _chat() => MisonOrderChatScreen.openOnce(Navigator.of(context), widget.orderId, peerName: _peer);
+
+  Widget _squareButton({
+    required IconData icon,
+    required Color background,
+    required Color iconColor,
+    required VoidCallback onTap,
+    bool border = false,
+  }) =>
+      SizedBox(
+        width: 52,
+        height: 52,
+        child: Material(
+          color: background,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: border ? const BorderSide(color: kMisonGold, width: 1.5) : BorderSide.none,
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: Icon(icon, color: iconColor, size: 20),
+          ),
+        ),
+      );
 
   Future<void> _confirm() async {
     if (_isLoading) return;
@@ -96,10 +132,10 @@ class _StartPrestationSheetState extends State<_StartPrestationSheet> {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: _startGreen.withValues(alpha: 0.1),
+                  color: kMisonGold.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.play_arrow_rounded, color: _startGreen, size: 36),
+                child: const Icon(Icons.play_arrow_rounded, color: kMisonGold, size: 36),
               ),
             ),
             16.height,
@@ -110,25 +146,46 @@ class _StartPrestationSheetState extends State<_StartPrestationSheet> {
                 textAlign: TextAlign.center, style: secondaryTextStyle(size: 14)),
             24.height,
 
-            // Oui, commencer (chargement pendant la requête)
-            SizedBox(
-              height: 52,
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : _confirm,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _startGreen,
-                  disabledBackgroundColor: _startGreen.withValues(alpha: 0.4),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            // Oui, commencer (chargement pendant la requête), puis appel et message
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _confirm,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kMisonGold,
+                        disabledBackgroundColor: kMisonGold.withValues(alpha: 0.4),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                            )
+                          : Text('Oui, commencer', style: boldTextStyle(color: Colors.white, size: 15)),
+                    ),
+                  ),
                 ),
-                child: _isLoading
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
-                      )
-                    : Text('Oui, commencer', style: boldTextStyle(color: Colors.white, size: 15)),
-              ),
+                12.width,
+                _squareButton(
+                  icon: Icons.call_rounded,
+                  background: Colors.white,
+                  iconColor: kMisonGold,
+                  border: true,
+                  onTap: _call,
+                ),
+                12.width,
+                _squareButton(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  background: kMisonGold,
+                  iconColor: Colors.white,
+                  onTap: _chat,
+                ),
+              ],
             ),
           ],
         ),

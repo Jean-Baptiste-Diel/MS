@@ -1368,7 +1368,8 @@ class _StatCard extends StatelessWidget {
 
 class _RecentOrderTile extends StatelessWidget {
   final MisonOrder order;
-  /// Action du moment (ex. « Confirmer », « Commencer ») : petit bouton doré.
+  /// Action du moment (ex. « Confirmer », « Commencer la prestation ») :
+  /// bouton doré sur toute la largeur.
   final String? actionLabel;
   final VoidCallback? onAction;
   const _RecentOrderTile({required this.order, this.actionLabel, this.onAction});
@@ -1418,7 +1419,9 @@ class _RecentOrderTile extends StatelessWidget {
       onTap: () => MisonOrderDetailScreen(orderId: order.id ?? '').launch(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
+        child: Column(
+          children: [
+        Row(
           children: [
             Container(
               width: 40,
@@ -1445,17 +1448,6 @@ class _RecentOrderTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (actionLabel != null && onAction != null) ...[
-                    8.height,
-                    GestureDetector(
-                      onTap: onAction,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        decoration: BoxDecoration(color: _brandGold, borderRadius: BorderRadius.circular(20)),
-                        child: Text(actionLabel!, style: boldTextStyle(size: 13, color: Colors.white)),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -1475,6 +1467,26 @@ class _RecentOrderTile extends StatelessWidget {
             ),
             4.width,
             const Icon(Icons.chevron_right_rounded, color: Colors.grey, size: 20),
+          ],
+        ),
+            // Action du moment (« Commencer la prestation », « Confirmer ») :
+            // toute la largeur, sous la ligne.
+            if (actionLabel != null && onAction != null) ...[
+              10.height,
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: ElevatedButton(
+                  onPressed: onAction,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _brandGold,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Text(actionLabel!, style: boldTextStyle(size: 15, color: Colors.white)),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1705,7 +1717,7 @@ class _ArtisanOrdersFragmentState extends State<ArtisanOrdersFragment>
       if (order.hasArrived) {
         return _RecentOrderTile(
           order: order,
-          actionLabel: 'Commencer',
+          actionLabel: 'Commencer la prestation',
           onAction: () async {
             if (await showMisonStartPrestationSheet(context, orderId: order.id!)) _reload();
           },

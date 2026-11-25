@@ -386,6 +386,8 @@ class _MisonOrderDetailScreenState extends State<MisonOrderDetailScreen> with Wi
         destLat: lat,
         destLng: lng,
         orderId: order.id!,
+        onCall: order.canCall ? () => _startCall(order) : null,
+        onChat: order.canChat ? () => _openChat(order) : null,
       ),
     ));
   }
@@ -613,6 +615,8 @@ class _MisonOrderDetailScreenState extends State<MisonOrderDetailScreen> with Wi
         listenKey: 'finish-${order.id}',
         locked: locked,
         stepId: sid,
+        onCall: order.canCall ? () => _startCall(order) : null,
+        onChat: order.canChat ? () => _openChat(order) : null,
       );
       if (!go || !mounted) return;
       if (agreed) {
@@ -800,6 +804,8 @@ class _MisonOrderDetailScreenState extends State<MisonOrderDetailScreen> with Wi
         warning: "Le client paiera ce prix dans l'application MISON à la fin de la prestation.",
         locked: true,
         stepId: sid,
+        onCall: order.canCall ? () => _startCall(order) : null,
+        onChat: order.canChat ? () => _openChat(order) : null,
       );
       // Fermée d'office (déjà parti, ouvert ailleurs) : rien à faire.
       if (StepSheets.consumeForceClosed(sid)) {
@@ -875,21 +881,19 @@ class _MisonOrderDetailScreenState extends State<MisonOrderDetailScreen> with Wi
                 : "Mettez-vous d'accord avec le client, puis entrez le prix. "
                     'Il doit le valider avant que vous commenciez.',
             continueLabel: declined ? 'Proposer un nouveau prix' : 'Entrer le prix de la prestation',
-            // Prix refusé : il peut d'abord en reparler avec le client.
-            laterLabel: declined ? 'Appeler le client' : null,
+            // Il peut d'abord en reparler avec le client (prix refusé), ou
+            // le joindre s'il est arrivé mais ne le trouve pas.
             locked: true,
             stepId: sid,
+            onCall: order.canCall ? () => _startCall(order) : null,
+            onChat: order.canChat ? () => _openChat(order) : null,
           );
       if (StepSheets.consumeForceClosed(sid) || !mounted) {
         _setPriceOpen = false;
         StepSheets.release(sid);
         return;
       }
-      if (go) {
-        await _enterAgreedPrice(order);
-      } else {
-        await _startCall(order);
-      }
+      if (go) await _enterAgreedPrice(order);
       // Statut à jour avant de libérer : la page revient tant qu'aucun
       // nouveau prix n'est envoyé.
       if (mounted) await _reloadSilently();

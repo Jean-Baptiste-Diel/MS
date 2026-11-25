@@ -41,6 +41,8 @@ Future<bool> showMisonAudioSheet(
   String? listenKey,
   bool locked = false,
   String? stepId,
+  VoidCallback? onCall,
+  VoidCallback? onChat,
 }) async {
   // Note pas disponible (pas encore sur le serveur, pas de réseau) : page
   // sans lecteur, et rien à écouter pour continuer.
@@ -59,19 +61,21 @@ Future<bool> showMisonAudioSheet(
     builder: (_) => StepSheetScope(
       stepId: stepId,
       child: _MisonAudioSheet(
-      asset: asset,
-      title: title,
-      subtitle: subtitle,
-      continueLabel: continueLabel,
-      caption: caption,
-      footnote: footnote,
-      warning: warning,
-      icon: icon,
-      mustListen: mustWait,
-      laterLabel: laterLabel,
-      listenKey: key,
-      locked: locked,
-    ),
+        asset: asset,
+        title: title,
+        subtitle: subtitle,
+        continueLabel: continueLabel,
+        caption: caption,
+        footnote: footnote,
+        warning: warning,
+        icon: icon,
+        mustListen: mustWait,
+        laterLabel: laterLabel,
+        listenKey: key,
+        locked: locked,
+        onCall: onCall,
+        onChat: onChat,
+      ),
     ),
   );
   return ok == true;
@@ -91,8 +95,16 @@ class _MisonAudioSheet extends StatefulWidget {
   final String? listenKey;
   final bool locked;
 
+  /// Appeler / écrire à l'autre personne sans quitter la page (qui reste
+  /// affichée dessous) : sur une page verrouillée, l'ouvrier n'est jamais
+  /// coincé sans pouvoir joindre le client (ex. arrivé, mais il ne le voit pas).
+  final VoidCallback? onCall;
+  final VoidCallback? onChat;
+
   const _MisonAudioSheet({
     this.locked = false,
+    this.onCall,
+    this.onChat,
     this.asset,
     required this.title,
     required this.subtitle,
@@ -112,6 +124,32 @@ class _MisonAudioSheet extends StatefulWidget {
 
 class _MisonAudioSheetState extends State<_MisonAudioSheet> {
   bool _listened = false;
+
+  /// Appel (blanc, bordure dorée) et message (doré) : mêmes boutons carrés
+  /// que la fiche commande. Toujours possibles, même avant la fin de la note.
+  Widget _squareButton({
+    required IconData icon,
+    required Color background,
+    required Color iconColor,
+    required VoidCallback onTap,
+    bool border = false,
+  }) =>
+      SizedBox(
+        width: 52,
+        height: 52,
+        child: Material(
+          color: background,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: border ? const BorderSide(color: kMisonGold, width: 1.5) : BorderSide.none,
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: Icon(icon, color: iconColor, size: 20),
+          ),
+        ),
+      );
 
   /// Note illisible (réseau, fichier) : ni lecteur ni consigne d'écoute.
   bool _noNote = false;
@@ -136,8 +174,7 @@ class _MisonAudioSheetState extends State<_MisonAudioSheet> {
               // En-tête : logo MISON, fermer (seulement si la page peut se fermer)
               Row(
                 children: [
-                  Image.asset('assets/logo/logo_transparent.png', height: 30,
-                      errorBuilder: (_, __, ___) => Text('MISON', style: boldTextStyle(size: 20, color: kMisonDark))),
+                  Image.asset('assets/logo/logo_transparent.png', height: 30, errorBuilder: (_, __, ___) => Text('MISON', style: boldTextStyle(size: 20, color: kMisonDark))),
                   const Spacer(),
                   if (_canContinue && !widget.locked)
                     IconButton(
@@ -157,8 +194,7 @@ class _MisonAudioSheetState extends State<_MisonAudioSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if ((widget.caption ?? '').isNotEmpty) ...[
-                      Text(widget.caption!.toUpperCase(),
-                          style: boldTextStyle(size: 15, color: kMisonGold, letterSpacing: 0.3)),
+                      Text(widget.caption!.toUpperCase(), style: boldTextStyle(size: 15, color: kMisonGold, letterSpacing: 0.3)),
                       6.height,
                     ],
                     Text(widget.title, style: primaryTextStyle(size: 30, color: kMisonDark, weight: FontWeight.w600)),
@@ -196,30 +232,56 @@ class _MisonAudioSheetState extends State<_MisonAudioSheet> {
                       ),
                       if (widget.mustListen && !_listened) ...[
                         8.height,
-                        Text('Écoutez le message jusqu’au bout pour continuer.',
-                            style: secondaryTextStyle(size: 13)),
+                        Text('Écoutez le message jusqu’au bout pour continuer.', style: secondaryTextStyle(size: 13)),
                       ],
                       20.height,
                     ] else
                       4.height,
 
-                    // Bouton principal
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: ElevatedButton(
-                        onPressed: _canContinue ? () => Navigator.pop(context, true) : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: kMisonGold,
-                          disabledBackgroundColor: Colors.grey.shade300,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    // Bouton principal, avec appel et message à droite (comme
+                    // dans la barre du bas de la fiche commande).
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 52,
+                            child: ElevatedButton(
+                              onPressed: _canContinue ? () => Navigator.pop(context, true) : null,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: kMisonGold,
+                                disabledBackgroundColor: Colors.grey.shade300,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              child: Text(
+                                widget.continueLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: boldTextStyle(color: _canContinue ? Colors.white : Colors.grey.shade600, size: 16),
+                              ),
+                            ),
+                          ),
                         ),
-                        child: Text(
-                          widget.continueLabel,
-                          style: boldTextStyle(color: _canContinue ? Colors.white : Colors.grey.shade600, size: 16),
-                        ),
-                      ),
+                        if (widget.onCall != null) ...[
+                          12.width,
+                          _squareButton(
+                            icon: Icons.call_rounded,
+                            background: Colors.white,
+                            iconColor: kMisonGold,
+                            border: true,
+                            onTap: widget.onCall!,
+                          ),
+                        ],
+                        if (widget.onChat != null) ...[
+                          12.width,
+                          _squareButton(
+                            icon: Icons.chat_bubble_outline_rounded,
+                            background: kMisonGold,
+                            iconColor: Colors.white,
+                            onTap: widget.onChat!,
+                          ),
+                        ],
+                      ],
                     ),
                     // Deuxième bouton, aussi sur une page verrouillée (ex. « Voir la carte »).
                     if (widget.laterLabel != null && _canContinue) ...[
@@ -240,8 +302,7 @@ class _MisonAudioSheetState extends State<_MisonAudioSheet> {
                     ],
                     if ((widget.footnote ?? '').isNotEmpty) ...[
                       8.height,
-                      Text(widget.footnote!,
-                          style: secondaryTextStyle(size: 13, color: kMisonDark.withValues(alpha: 0.75))),
+                      Text(widget.footnote!, style: secondaryTextStyle(size: 13, color: kMisonDark.withValues(alpha: 0.75))),
                     ],
                     if ((widget.warning ?? '').isNotEmpty) ...[
                       22.height,
@@ -251,8 +312,7 @@ class _MisonAudioSheetState extends State<_MisonAudioSheet> {
                           Icon(widget.icon, color: kMisonGold, size: 24),
                           14.width,
                           Expanded(
-                            child: Text(widget.warning!,
-                                style: primaryTextStyle(size: 15, color: kMisonDark.withValues(alpha: 0.85))),
+                            child: Text(widget.warning!, style: primaryTextStyle(size: 15, color: kMisonDark.withValues(alpha: 0.85))),
                           ),
                         ],
                       ),

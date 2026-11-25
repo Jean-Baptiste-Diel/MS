@@ -39,6 +39,9 @@ class MisonArtisanNavigationScreen extends StatefulWidget {
   final double destLat;
   final double destLng;
   final String orderId;
+  /// Joindre le client sans quitter la carte (ex. arrivé, mais il ne le voit pas).
+  final VoidCallback? onCall;
+  final VoidCallback? onChat;
 
   const MisonArtisanNavigationScreen({
     Key? key,
@@ -46,6 +49,8 @@ class MisonArtisanNavigationScreen extends StatefulWidget {
     required this.destLat,
     required this.destLng,
     required this.orderId,
+    this.onCall,
+    this.onChat,
   }) : super(key: key);
 
   @override
@@ -632,6 +637,25 @@ class _MisonArtisanNavigationScreenState
                     bottom: 20,
                     child: Column(
                       children: [
+                        // Appeler / écrire au client
+                        if (widget.onCall != null) ...[
+                          _FloatBtn(
+                            icon: Icons.call_rounded,
+                            color: Colors.white,
+                            iconColor: kMisonGold,
+                            onTap: widget.onCall!,
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        if (widget.onChat != null) ...[
+                          _FloatBtn(
+                            icon: Icons.chat_bubble_outline_rounded,
+                            color: kMisonGold,
+                            iconColor: Colors.white,
+                            onTap: widget.onChat!,
+                          ),
+                          const SizedBox(height: 20),
+                        ],
                         // Recentrer sur ma position
                         _FloatBtn(
                           icon: Icons.my_location_rounded,
