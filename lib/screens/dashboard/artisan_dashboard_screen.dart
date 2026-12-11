@@ -16,6 +16,7 @@ import 'package:booking_system_flutter/network/rest_apis.dart';
 import 'package:booking_system_flutter/screens/booking/mison_order_detail_screen.dart';
 import 'package:booking_system_flutter/screens/dashboard/fragment/profile_fragment.dart';
 import 'package:booking_system_flutter/screens/notification/notification_screen.dart';
+import 'package:booking_system_flutter/screens/project_offers/project_offers_screen.dart';
 import 'package:booking_system_flutter/screens/support_chat/support_chat_screen.dart';
 import 'package:booking_system_flutter/utils/colors.dart';
 import 'package:booking_system_flutter/utils/constant.dart';
@@ -875,6 +876,9 @@ class _DashboardBodyState extends State<_DashboardBody> {
             ],
           ),
         ),
+
+        // ── Chantiers (projets du site) : offres à accepter, chantiers obtenus
+        const ProjectOffersBanner(),
 
         // ── Nouvelle commande (la plus récente proposée), en grand
         if (newOrder != null)

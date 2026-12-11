@@ -1,0 +1,115 @@
+/// Offre de chantier reçue par l'ouvrier (projet déposé sur le site, un
+/// métier) : GET /api/project-offers.
+class ProjectOffer {
+  final String id;
+
+  /// open (à accepter), accepted, full (complet), declined, removed,
+  /// cancelled, done.
+  final String state;
+  final String trade;
+  final int? places;
+  final int placesLeft;
+  final bool addedByTeam;
+  final double? distanceKm;
+  final int? dailyRate;
+  final ProjectOfferProject project;
+
+  ProjectOffer({
+    required this.id,
+    required this.state,
+    required this.trade,
+    this.places,
+    this.placesLeft = 0,
+    this.addedByTeam = false,
+    this.distanceKm,
+    this.dailyRate,
+    required this.project,
+  });
+
+  bool get isOpen => state == 'open';
+  bool get isMine => state == 'accepted' || state == 'done';
+
+  String get stateLabel {
+    switch (state) {
+      case 'open':
+        return placesLeft > 1 ? '$placesLeft places restantes' : '1 place restante';
+      case 'accepted':
+        return addedByTeam ? "Ajouté par l'équipe" : 'Place obtenue';
+      case 'done':
+        return 'Terminé';
+      case 'declined':
+        return 'Refusée';
+      case 'removed':
+        return 'Retiré par l\'équipe';
+      case 'cancelled':
+        return 'Chantier annulé';
+      default:
+        return 'Complet';
+    }
+  }
+
+  factory ProjectOffer.fromJson(Map<String, dynamic> json) {
+    num? n(dynamic v) => v is num ? v : num.tryParse(v?.toString() ?? '');
+    return ProjectOffer(
+      id: json['id']?.toString() ?? '',
+      state: json['state']?.toString() ?? 'full',
+      trade: json['trade']?.toString() ?? '',
+      places: n(json['places'])?.toInt(),
+      placesLeft: n(json['places_left'])?.toInt() ?? 0,
+      addedByTeam: json['added_by_team'] == true,
+      distanceKm: n(json['distance_km'])?.toDouble(),
+      dailyRate: n(json['daily_rate'])?.toInt(),
+      project: ProjectOfferProject.fromJson(Map<String, dynamic>.from(json['project'] ?? {})),
+    );
+  }
+}
+
+class ProjectOfferProject {
+  final String id;
+  final String title;
+  final String projectType;
+  final String description;
+  final DateTime? start;
+  final String duration;
+  final List<String> workDays;
+  final String zone;
+
+  /// Adresse exacte, position et notes : une fois la place obtenue.
+  final String address;
+  final double? latitude;
+  final double? longitude;
+  final String notes;
+
+  ProjectOfferProject({
+    required this.id,
+    required this.title,
+    this.projectType = '',
+    this.description = '',
+    this.start,
+    this.duration = '',
+    this.workDays = const [],
+    this.zone = '',
+    this.address = '',
+    this.latitude,
+    this.longitude,
+    this.notes = '',
+  });
+
+  factory ProjectOfferProject.fromJson(Map<String, dynamic> json) {
+    double? d(dynamic v) => v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '');
+    return ProjectOfferProject(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Chantier',
+      projectType: json['project_type']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      start: DateTime.tryParse(json['start']?.toString() ?? '')?.toLocal(),
+      duration: json['duration']?.toString() ?? '',
+      workDays: (json['work_days'] as List? ?? []).map((e) => e.toString()).toList(),
+      zone: json['zone']?.toString() ?? '',
+      address: json['address']?.toString() ?? '',
+      latitude: d(json['latitude']),
+      longitude: d(json['longitude']),
+      notes: json['notes']?.toString() ?? '',
+    );
+  }
+}
