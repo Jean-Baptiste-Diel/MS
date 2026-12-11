@@ -1506,9 +1506,16 @@ Future<List<ProjectOffer>> getProjectOffers() async {
 
 /// POST /api/project-offers/{id}/accept ou /decline. Offre plus disponible
 /// (complet, annulé) : le serveur répond 409 avec un message, levé ici.
-Future<ProjectOffer> answerProjectOffer(String offerId, {required bool accept}) async {
+Future<ProjectOffer> answerProjectOffer(String offerId, {required bool accept}) =>
+    _projectOfferAction(offerId, accept ? 'accept' : 'decline');
+
+/// POST /api/project-offers/{id}/withdraw : l'ouvrier se désiste, sa place
+/// redevient disponible pour les autres.
+Future<ProjectOffer> withdrawProjectOffer(String offerId) => _projectOfferAction(offerId, 'withdraw');
+
+Future<ProjectOffer> _projectOfferAction(String offerId, String action) async {
   final response = await buildHttpResponse(
-    'project-offers/$offerId/${accept ? 'accept' : 'decline'}',
+    'project-offers/$offerId/$action',
     method: HttpMethodType.POST,
   );
   if (response.statusCode == 409) {

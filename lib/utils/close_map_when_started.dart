@@ -40,7 +40,8 @@ mixin CloseMapWhenOrderStarted<T extends StatefulWidget> on State<T>, WidgetsBin
   }
 
   Future<void> _checkOrderStarted() async {
-    if (_checking || _closed || !mounted) return;
+    // Sans commande (itinéraire vers un chantier) : rien à surveiller.
+    if (_checking || _closed || !mounted || trackedOrderId.isEmpty) return;
     _checking = true;
     try {
       final order = (await getMisonOrderDetail(trackedOrderId)).data;

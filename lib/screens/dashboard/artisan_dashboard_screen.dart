@@ -860,6 +860,8 @@ class _DashboardBodyState extends State<_DashboardBody> {
         emptySubtitle = 'Aucune commande ne vous a été assignée pour le moment.';
     }
 
+    final hideHistory = _filter == null && history.isEmpty && newOrder != null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -977,7 +979,9 @@ class _DashboardBodyState extends State<_DashboardBody> {
           ),
         ],
 
-        // ── Historique (récent ou filtré par une carte)
+        // ── Historique (récent ou filtré par une carte). Commande disponible
+        //    et aucune commande récente : rien (ni titre ni « Aucune commande »).
+        if (!hideHistory)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 28, 16, 12),
           child: Row(
@@ -1003,7 +1007,9 @@ class _DashboardBodyState extends State<_DashboardBody> {
           ),
         ),
 
-        if (history.isEmpty)
+        if (hideHistory)
+          32.height
+        else if (history.isEmpty)
           AppEmptyState(
             type: AppEmptyStateType.empty,
             title: 'Aucune commande',
@@ -1828,6 +1834,8 @@ class _ArtisanOrdersFragmentState extends State<ArtisanOrdersFragment>
                 tabLabel: 'Missions',
                 buildCard: _buildMissionCard,
                 onReload: _reload,
+                // Chantiers obtenus (projets du site), avant les commandes.
+                header: const ChantiersSection(),
               ),
               // ── Onglet « Historique » : ses commandes terminées ou annulées
               _OrderTab(
@@ -1838,6 +1846,7 @@ class _ArtisanOrdersFragmentState extends State<ArtisanOrdersFragment>
                 buildCard: _buildCard,
                 onReload: _reload,
                 grouped: true,
+                header: const ChantiersSection(history: true),
               ),
             ],
           ),
@@ -1862,6 +1871,8 @@ class _OrderTab extends StatefulWidget {
   final bool grouped;
   /// Ordre d'affichage (sinon celui du serveur).
   final int Function(MisonOrder, MisonOrder)? sort;
+  /// En tête de liste (chantiers de l'ouvrier).
+  final Widget? header;
 
   const _OrderTab({
     Key? key,
@@ -1872,6 +1883,7 @@ class _OrderTab extends StatefulWidget {
     required this.onReload,
     this.grouped = false,
     this.sort,
+    this.header,
   }) : super(key: key);
 
   @override
@@ -1904,7 +1916,24 @@ class _OrderTabState extends State<_OrderTab> with AutomaticKeepAliveClientMixin
         return RefreshIndicator(
           color: _brandGold,
           onRefresh: () async => widget.onReload(),
-          child: filtered.isEmpty
+          child: filtered.isEmpty && widget.header != null
+              ? ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                  children: [
+                    widget.header!,
+                    SizedBox(
+                      height: 360,
+                      child: AppEmptyState(
+                        type: AppEmptyStateType.empty,
+                        title: 'Aucune commande',
+                        subtitle: 'Aucune commande dans "${widget.tabLabel}" pour le moment.',
+                        retryLabel: 'Actualiser',
+                        onRetry: widget.onReload,
+                      ),
+                    ),
+                  ],
+                )
+              : filtered.isEmpty
               ? CustomScrollView(
                   slivers: [
                     SliverFillRemaining(
@@ -1921,13 +1950,22 @@ class _OrderTabState extends State<_OrderTab> with AutomaticKeepAliveClientMixin
               : widget.grouped
                   ? ListView(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                      children: [_GroupedList(children: [for (final o in filtered) widget.buildCard(o)])],
+                      children: [
+                        if (widget.header != null) widget.header!,
+                        _GroupedList(children: [for (final o in filtered) widget.buildCard(o)]),
+                      ],
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                      itemCount: filtered.length,
+                      itemCount: filtered.length + (widget.header != null ? 1 : 0),
                       separatorBuilder: (_, __) => 12.height,
-                      itemBuilder: (_, i) => widget.buildCard(filtered[i]),
+                      itemBuilder: (_, i) {
+                        if (widget.header != null) {
+                          if (i == 0) return widget.header!;
+                          return widget.buildCard(filtered[i - 1]);
+                        }
+                        return widget.buildCard(filtered[i]);
+                      },
                     ),
         );
       },

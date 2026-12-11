@@ -10,6 +10,12 @@ class ProjectOffer {
   final int? places;
   final int placesLeft;
   final bool addedByTeam;
+
+  /// A eu la place (missions et historique de « Mes commandes »).
+  final bool hadPlace;
+
+  /// Place obtenue, chantier pas commencé : « Se désister » possible.
+  final bool canWithdraw;
   final double? distanceKm;
   final int? dailyRate;
 
@@ -26,6 +32,8 @@ class ProjectOffer {
     this.places,
     this.placesLeft = 0,
     this.addedByTeam = false,
+    this.hadPlace = false,
+    this.canWithdraw = false,
     this.distanceKm,
     this.dailyRate,
     this.locationAvailable = false,
@@ -39,13 +47,15 @@ class ProjectOffer {
   String get stateLabel {
     switch (state) {
       case 'open':
-        return placesLeft > 1 ? '$placesLeft places restantes' : '1 place restante';
+        return 'Nouvelle offre';
       case 'accepted':
         return addedByTeam ? "Ajouté par l'équipe" : 'Place obtenue';
       case 'done':
         return 'Terminé';
       case 'declined':
         return 'Refusée';
+      case 'withdrawn':
+        return 'Désisté';
       case 'removed':
         return 'Retiré par l\'équipe';
       case 'cancelled':
@@ -64,6 +74,8 @@ class ProjectOffer {
       places: n(json['places'])?.toInt(),
       placesLeft: n(json['places_left'])?.toInt() ?? 0,
       addedByTeam: json['added_by_team'] == true,
+      hadPlace: json['had_place'] == true,
+      canWithdraw: json['can_withdraw'] == true,
       distanceKm: n(json['distance_km'])?.toDouble(),
       dailyRate: n(json['daily_rate'])?.toInt(),
       locationAvailable: json['location_available'] == true,
