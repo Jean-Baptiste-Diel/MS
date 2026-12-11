@@ -12,6 +12,11 @@ class ProjectOffer {
   final bool addedByTeam;
   final double? distanceKm;
   final int? dailyRate;
+
+  /// Adresse et position visibles : place obtenue, et 24 h avant le début
+  /// (ou plus tôt si l'équipe les a données).
+  final bool locationAvailable;
+  final DateTime? locationAvailableAt;
   final ProjectOfferProject project;
 
   ProjectOffer({
@@ -23,6 +28,8 @@ class ProjectOffer {
     this.addedByTeam = false,
     this.distanceKm,
     this.dailyRate,
+    this.locationAvailable = false,
+    this.locationAvailableAt,
     required this.project,
   });
 
@@ -59,6 +66,8 @@ class ProjectOffer {
       addedByTeam: json['added_by_team'] == true,
       distanceKm: n(json['distance_km'])?.toDouble(),
       dailyRate: n(json['daily_rate'])?.toInt(),
+      locationAvailable: json['location_available'] == true,
+      locationAvailableAt: DateTime.tryParse(json['location_available_at']?.toString() ?? '')?.toLocal(),
       project: ProjectOfferProject.fromJson(Map<String, dynamic>.from(json['project'] ?? {})),
     );
   }
@@ -74,7 +83,8 @@ class ProjectOfferProject {
   final List<String> workDays;
   final String zone;
 
-  /// Adresse exacte, position et notes : une fois la place obtenue.
+  /// Notes : une fois la place obtenue. Adresse exacte et position : en
+  /// plus, 24 h avant le début.
   final String address;
   final double? latitude;
   final double? longitude;
