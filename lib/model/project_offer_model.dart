@@ -42,7 +42,10 @@ class ProjectOffer {
   });
 
   bool get isOpen => state == 'open';
-  bool get isMine => state == 'accepted' || state == 'done';
+  bool get isMine => state == 'accepted' || state == 'in_progress' || state == 'done';
+
+  /// Place obtenue, chantier à venir ou en cours (missions de l'ouvrier).
+  bool get isActive => state == 'accepted' || state == 'in_progress';
 
   String get stateLabel {
     switch (state) {
@@ -50,8 +53,10 @@ class ProjectOffer {
         return 'Nouvelle offre';
       case 'accepted':
         return addedByTeam ? "Ajouté par l'équipe" : 'Place obtenue';
+      case 'in_progress':
+        return 'Chantier en cours';
       case 'done':
-        return 'Terminé';
+        return 'Chantier terminé';
       case 'declined':
         return 'Refusée';
       case 'withdrawn':

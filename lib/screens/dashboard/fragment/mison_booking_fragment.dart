@@ -103,8 +103,9 @@ class _MiseEnRelationTabState extends State<_MiseEnRelationTab>
   void initState() {
     super.initState();
     _load();
+    // Notification reçue : mise à jour silencieuse (la liste reste affichée).
     LiveStream().on(LIVESTREAM_ORDERS_LIST_REFRESH, (_) {
-      if (mounted) setState(() => _load());
+      if (mounted) onAutoRefresh();
     });
     startAutoRefresh();
   }

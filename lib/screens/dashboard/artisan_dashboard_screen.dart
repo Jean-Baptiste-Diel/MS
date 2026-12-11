@@ -225,8 +225,10 @@ class _ArtisanHomeFragmentState extends State<ArtisanHomeFragment> with AutoRefr
           _scrollController.offset > (_expandedHeight - _toolbarHeight);
       if (collapsed != _isCollapsed) setState(() => _isCollapsed = collapsed);
     });
+    // Notification reçue (recherche élargie, commande prise…) : mise à jour
+    // silencieuse, sans tout effacer le temps du chargement.
     LiveStream().on(LIVESTREAM_ARTISAN_HOME_REFRESH, (_) {
-      if (mounted) setState(() => _load());
+      if (mounted) onAutoRefresh();
     });
     startAutoRefresh();
     // Position envoyée tout de suite (ouverture, retour dans l'app), puis
@@ -1531,7 +1533,7 @@ class _ArtisanOrdersFragmentState extends State<ArtisanOrdersFragment>
     _load();
     _fetchPosition();
     LiveStream().on(LIVESTREAM_ARTISAN_ORDERS_REFRESH, (_) {
-      if (mounted) _reload();
+      if (mounted) onAutoRefresh(); // silencieux : la liste reste affichée
     });
     startAutoRefresh();
   }
@@ -1835,7 +1837,7 @@ class _ArtisanOrdersFragmentState extends State<ArtisanOrdersFragment>
                 buildCard: _buildMissionCard,
                 onReload: _reload,
                 // Chantiers obtenus (projets du site), avant les commandes.
-                header: const ChantiersSection(),
+                header: (empty) => ChantiersSection(whenEmpty: empty),
               ),
               // ── Onglet « Historique » : ses commandes terminées ou annulées
               _OrderTab(
@@ -1846,7 +1848,7 @@ class _ArtisanOrdersFragmentState extends State<ArtisanOrdersFragment>
                 buildCard: _buildCard,
                 onReload: _reload,
                 grouped: true,
-                header: const ChantiersSection(history: true),
+                header: (empty) => ChantiersSection(history: true, whenEmpty: empty),
               ),
             ],
           ),
@@ -1871,8 +1873,9 @@ class _OrderTab extends StatefulWidget {
   final bool grouped;
   /// Ordre d'affichage (sinon celui du serveur).
   final int Function(MisonOrder, MisonOrder)? sort;
-  /// En tête de liste (chantiers de l'ouvrier).
-  final Widget? header;
+  /// En tête de liste (chantiers de l'ouvrier). [empty] : « Aucune commande »,
+  /// à afficher seulement s'il n'y a ni commande ni chantier.
+  final Widget Function(Widget? empty)? header;
 
   const _OrderTab({
     Key? key,
@@ -1900,7 +1903,8 @@ class _OrderTabState extends State<_OrderTab> with AutomaticKeepAliveClientMixin
     return FutureBuilder<MisonOrderResponse>(
       future: widget.future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        // Chargement : seulement la première fois (sinon la liste reste affichée).
+        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
           return const MisonPageLoader();
         }
         if (snapshot.hasError) {
@@ -1920,8 +1924,8 @@ class _OrderTabState extends State<_OrderTab> with AutomaticKeepAliveClientMixin
               ? ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                   children: [
-                    widget.header!,
-                    SizedBox(
+                    // Chantier présent : pas de « Aucune commande ».
+                    widget.header!(SizedBox(
                       height: 360,
                       child: AppEmptyState(
                         type: AppEmptyStateType.empty,
@@ -1930,7 +1934,7 @@ class _OrderTabState extends State<_OrderTab> with AutomaticKeepAliveClientMixin
                         retryLabel: 'Actualiser',
                         onRetry: widget.onReload,
                       ),
-                    ),
+                    )),
                   ],
                 )
               : filtered.isEmpty
@@ -1951,7 +1955,7 @@ class _OrderTabState extends State<_OrderTab> with AutomaticKeepAliveClientMixin
                   ? ListView(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                       children: [
-                        if (widget.header != null) widget.header!,
+                        if (widget.header != null) widget.header!(null),
                         _GroupedList(children: [for (final o in filtered) widget.buildCard(o)]),
                       ],
                     )
@@ -1961,7 +1965,7 @@ class _OrderTabState extends State<_OrderTab> with AutomaticKeepAliveClientMixin
                       separatorBuilder: (_, __) => 12.height,
                       itemBuilder: (_, i) {
                         if (widget.header != null) {
-                          if (i == 0) return widget.header!;
+                          if (i == 0) return widget.header!(null);
                           return widget.buildCard(filtered[i - 1]);
                         }
                         return widget.buildCard(filtered[i]);

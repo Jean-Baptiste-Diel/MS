@@ -195,12 +195,6 @@ class _ProjectOffersBannerState extends State<ProjectOffersBanner> {
   }
 
   @override
-  void didUpdateWidget(covariant ProjectOffersBanner oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _load();
-  }
-
-  @override
   void dispose() {
     _sub?.cancel();
     super.dispose();
@@ -247,10 +241,38 @@ class _ProjectOffersBannerState extends State<ProjectOffersBanner> {
   @override
   Widget build(BuildContext context) {
     final open = _offers.where((o) => o.isOpen).toList();
-    if (open.isEmpty) return const SizedBox.shrink();
+    // Chantiers obtenus (à venir ou en cours) : sur l'accueil comme des commandes.
+    final active = _offers.where((o) => o.isActive).toList()
+      ..sort((a, b) => (a.state == 'in_progress' ? 0 : 1).compareTo(b.state == 'in_progress' ? 0 : 1));
+    if (open.isEmpty && active.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (active.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 10),
+            child: Text(
+              active.any((o) => o.state == 'in_progress') ? 'Chantier en cours' : 'Mes chantiers',
+              style: boldTextStyle(size: 18),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(
+              decoration: BoxDecoration(
+                color: context.cardColor,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4))],
+              ),
+              child: Column(children: [
+                for (var i = 0; i < active.length; i++) ...[
+                  if (i > 0) Divider(height: 1, indent: 14, endIndent: 14, color: context.dividerColor),
+                  _ChantierTile(offer: active[i], onTap: () => _view(active[i])),
+                ],
+              ]),
+            ),
+          ),
+        ],
         // Offre la plus récente : même carte que « Nouvelle commande ».
         if (open.isNotEmpty)
           Padding(
@@ -375,6 +397,8 @@ Color _offerStateColor(ProjectOffer o) {
       return _gold;
     case 'accepted':
       return accept;
+    case 'in_progress':
+      return in_progress;
     case 'done':
       return completed;
     case 'declined':
@@ -518,7 +542,7 @@ Widget _offerCard(BuildContext context, ProjectOffer o, {bool highlighted = fals
           ),
 
           // Distance (offre à accepter, comme pour une commande à traiter)
-          if (o.distanceKm != null && (o.isOpen || o.state == 'accepted'))
+          if (o.distanceKm != null && (o.isOpen || o.isActive))
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Container(
@@ -541,7 +565,7 @@ Widget _offerCard(BuildContext context, ProjectOffer o, {bool highlighted = fals
             ),
 
           // Place obtenue : le lieu exact arrive 24 h avant le début.
-          if (o.state == 'accepted' && !o.locationAvailable && o.locationAvailableAt != null)
+          if (o.isActive && !o.locationAvailable && o.locationAvailableAt != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Container(
@@ -763,7 +787,11 @@ void openChantierItinerary(BuildContext context, ProjectOffer o) {
 class ChantiersSection extends StatefulWidget {
   final bool history;
 
-  const ChantiersSection({super.key, this.history = false});
+  /// Affiché à la place s'il n'y a aucun chantier (ex. « Aucune commande »
+  /// quand l'onglet n'a pas non plus de commande).
+  final Widget? whenEmpty;
+
+  const ChantiersSection({super.key, this.history = false, this.whenEmpty});
 
   @override
   State<ChantiersSection> createState() => _ChantiersSectionState();
@@ -771,6 +799,7 @@ class ChantiersSection extends StatefulWidget {
 
 class _ChantiersSectionState extends State<ChantiersSection> {
   List<ProjectOffer> _offers = [];
+  bool _loaded = false;
   StreamSubscription? _sub;
 
   @override
@@ -778,12 +807,6 @@ class _ChantiersSectionState extends State<ChantiersSection> {
     super.initState();
     _load();
     _sub = OrderEvents.stream.listen((_) => _load());
-  }
-
-  @override
-  void didUpdateWidget(covariant ChantiersSection oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _load();
   }
 
   @override
@@ -798,15 +821,21 @@ class _ChantiersSectionState extends State<ChantiersSection> {
       if (mounted) setState(() => _offers = offers);
     } catch (_) {
       // Serveur sans chantiers ou hors ligne : rien à afficher.
+    } finally {
+      if (mounted && !_loaded) setState(() => _loaded = true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final list = _offers
-        .where((o) => o.hadPlace && (widget.history ? o.state != 'accepted' : o.state == 'accepted'))
+        // Missions : offres à voir (en attente de réponse) et chantiers
+        // obtenus ; historique : ceux où il a eu une place, terminés ou non.
+        .where((o) => widget.history
+            ? o.hadPlace && !o.isActive
+            : o.isOpen || (o.hadPlace && o.isActive))
         .toList();
-    if (list.isEmpty) return const SizedBox.shrink();
+    if (list.isEmpty) return _loaded ? (widget.whenEmpty ?? const SizedBox.shrink()) : const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -820,12 +849,74 @@ class _ChantiersSectionState extends State<ChantiersSection> {
               await ProjectOfferDetailScreen(offer: o).launch(context);
               _load();
             },
-            child: _offerCard(context, o, bottom: o.state == 'accepted' && o.project.latitude != null
-                ? _goldButton('Itinéraire vers le chantier', () => openChantierItinerary(context, o), icon: Icons.directions_rounded)
-                : null),
+            child: _offerCard(context, o, bottom: o.isOpen
+                ? _goldButton('Voir', () async {
+                    await ProjectOfferDetailScreen(offer: o).launch(context);
+                    _load();
+                  })
+                : o.isActive && o.project.latitude != null
+                    ? _goldButton('Itinéraire vers le chantier', () => openChantierItinerary(context, o), icon: Icons.directions_rounded)
+                    : null),
           ),
         if (!widget.history) 4.height,
       ],
+    );
+  }
+}
+
+/// Chantier obtenu sur l'accueil, comme une ligne de commande : métier,
+/// chantier et date, puis le statut (point de couleur + libellé court).
+class _ChantierTile extends StatelessWidget {
+  final ProjectOffer offer;
+  final VoidCallback onTap;
+
+  const _ChantierTile({required this.offer, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = offer.project;
+    final color = _offerStateColor(offer);
+    final date = p.start != null ? DateFormat('dd MMM yyyy', 'fr_FR').format(p.start!) : '';
+    final label = offer.state == 'in_progress' ? 'En cours' : 'À venir';
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), color: _gold.withValues(alpha: 0.1)),
+              child: const Icon(Icons.construction_rounded, color: _gold, size: 20),
+            ),
+            12.width,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(offer.trade, style: boldTextStyle(size: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  3.height,
+                  Text(
+                    [p.title, date].where((t) => t.isNotEmpty).join(' · '),
+                    style: secondaryTextStyle(size: 13),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            8.width,
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+              5.width,
+              Text(label, style: boldTextStyle(size: 12, color: color)),
+            ]),
+            4.width,
+            const Icon(Icons.chevron_right_rounded, color: Colors.grey, size: 20),
+          ],
+        ),
+      ),
     );
   }
 }
