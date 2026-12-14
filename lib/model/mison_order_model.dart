@@ -287,9 +287,8 @@ class MisonOrder {
   /// Can rate: only completed orders without rating
   bool get canRate => isCompleted && clientRating == null;
 
-  /// L'ouvrier peut noter le client dès la fin du travail (en attente du
-  /// paiement ou payée), une seule fois.
-  bool get canRateClient => (isAwaitingRealizationPayment || isCompleted) && artisanRating == null;
+  /// L'ouvrier peut noter le client : prestation payée, pas encore noté.
+  bool get canRateClient => isCompleted && artisanRating == null;
 
   /// Commande active : un ouvrier est rattaché à la commande, qu'il l'ait
   /// acceptée lui-même (ACCEPTED) ou qu'un admin la lui ait affectée (ASSIGNED).
