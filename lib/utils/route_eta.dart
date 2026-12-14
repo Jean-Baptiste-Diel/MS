@@ -90,14 +90,14 @@ List<LatLng> decodePolyline(String encoded) {
 // Entre deux appels, l'heure d'arrivée reste celle déjà calculée.
 
 /// Nouvel itinéraire seulement si l'ouvrier a bougé de plus de cette distance…
-const double kRouteRefreshMoveMeters = 1500;
+const double kRouteRefreshMoveMeters = 2000;
 
 /// … ou si le dernier calcul date de plus de ce délai (trafic qui évolue :
 /// bouchons, arrêt), ou si l'arrivée prévue est déjà passée.
-const Duration kRouteMaxAge = Duration(minutes: 3);
+const Duration kRouteMaxAge = Duration(minutes: 6);
 
 /// En dessous de ce délai, jamais de nouvel appel (même s'il a beaucoup bougé).
-const Duration kRouteMinInterval = Duration(seconds: 90);
+const Duration kRouteMinInterval = Duration(minutes: 3);
 
 class _CachedRoute {
   final LatLng origin;
