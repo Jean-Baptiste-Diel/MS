@@ -1,22 +1,15 @@
 import 'dart:async';
-import 'dart:io' show Platform, exit;
 
-import 'package:booking_system_flutter/component/mison_account_sheets.dart' show showMisonConfirmSheet;
-import 'package:flutter/services.dart' show SystemNavigator;
-import 'package:flutter/material.dart';
-import 'package:nb_utils/nb_utils.dart' show navigatorKey;
+import 'package:flutter/widgets.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 
-/// Correctifs Shorebird sans attendre un nouveau lancement de l'app.
+/// Correctifs Shorebird, en silence.
 ///
-/// Par défaut, Shorebird ne cherche un correctif qu'au lancement, et il ne
-/// s'applique qu'au lancement suivant : une app laissée ouverte ou en
-/// arrière-plan restait sur l'ancienne version. Ici :
-/// - on vérifie aussi au retour dans l'app (au plus toutes les 15 min) ;
-/// - un correctif est téléchargé dès qu'il existe ;
-/// - une fois prêt, l'utilisateur est invité à fermer et rouvrir MISON
-///   (Android : le bouton ferme l'app ; iPhone : Apple l'interdit, il la
-///   ferme lui-même).
+/// Par défaut, Shorebird ne cherche un correctif qu'au lancement de l'app.
+/// Ici on vérifie aussi au retour dans l'app (au plus toutes les 15 min) et
+/// le correctif est téléchargé dès qu'il existe, sans rien afficher : il
+/// s'applique tout seul au prochain démarrage de MISON (app fermée puis
+/// rouverte, ou relancée par le téléphone).
 class PatchUpdater with WidgetsBindingObserver {
   PatchUpdater._();
   static final PatchUpdater instance = PatchUpdater._();
@@ -26,7 +19,7 @@ class PatchUpdater with WidgetsBindingObserver {
   final ShorebirdUpdater _updater = ShorebirdUpdater();
   bool _started = false;
   bool _busy = false;
-  bool _asked = false; // une seule invitation par session
+  bool _ready = false; // correctif téléchargé : plus rien à faire
   DateTime? _lastCheck;
 
   /// À appeler une fois, après le lancement de l'app.
@@ -44,7 +37,7 @@ class PatchUpdater with WidgetsBindingObserver {
   }
 
   Future<void> check() async {
-    if (_busy || _asked) return;
+    if (_busy || _ready) return;
     final now = DateTime.now();
     if (_lastCheck != null && now.difference(_lastCheck!) < _minInterval) return;
     _busy = true;
@@ -59,34 +52,15 @@ class PatchUpdater with WidgetsBindingObserver {
         }
         status = await _updater.checkForUpdate();
       }
-      if (status == UpdateStatus.restartRequired) await _askRestart();
+      if (status == UpdateStatus.restartRequired) {
+        // Rien à afficher : appliqué au prochain démarrage.
+        _ready = true;
+        debugPrint('[Patch] correctif prêt, appliqué au prochain démarrage');
+      }
     } catch (e) {
       debugPrint('[Patch] $e');
     } finally {
       _busy = false;
-    }
-  }
-
-  Future<void> _askRestart() async {
-    final context = navigatorKey.currentContext;
-    if (context == null || !context.mounted) return;
-    _asked = true;
-    final android = Platform.isAndroid;
-    final close = await showMisonConfirmSheet(
-      context,
-      title: 'Mise à jour prête',
-      subtitle: android
-          ? 'Une nouvelle version de MISON est prête. Fermez l’application puis rouvrez-la pour en profiter.'
-          : 'Une nouvelle version de MISON est prête. Fermez complètement l’application '
-              '(balayez-la vers le haut) puis rouvrez-la pour en profiter.',
-      icon: Icons.system_update_rounded,
-      confirmLabel: android ? 'Fermer MISON' : 'J’ai compris',
-      cancelLabel: 'Plus tard',
-    );
-    if (close && android) {
-      // Le correctif s'applique au prochain démarrage du processus.
-      await SystemNavigator.pop();
-      exit(0);
     }
   }
 }
