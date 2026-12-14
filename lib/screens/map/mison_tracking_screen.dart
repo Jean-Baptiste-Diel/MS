@@ -55,10 +55,14 @@ class _MisonTrackingScreenState extends State<MisonTrackingScreen>
   bool _fetchingRoute = false;
   DateTime? _lastRouteFetch;
 
-  // ETA / distance from Directions API
-  String? _etaText;
+  // ETA / distance from Directions API : temps restant et heure d'arrivée
+  // recalculés à chaque affichage (le temps passe, l'ouvrier peut être bloqué).
+  RouteEta? _route;
   String? _distanceText;
-  int? _etaSeconds;
+  String? get _etaText => _route?.remainingText;
+  int? get _etaSeconds => _route?.remainingSeconds;
+  // Toutes les 30 s : affichage à jour et nouveau calcul si nécessaire.
+  Timer? _etaTicker;
 
   // State flags
   bool _firstLoad = true;
@@ -96,6 +100,11 @@ class _MisonTrackingScreenState extends State<MisonTrackingScreen>
         .doc(widget.orderId)
         .snapshots()
         .listen(_onFirestoreUpdate);
+    _etaTicker = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted || _route == null) return;
+      setState(() {});
+      _fetchRoute();
+    });
   }
 
   @override
@@ -103,6 +112,7 @@ class _MisonTrackingScreenState extends State<MisonTrackingScreen>
     stopWatchingOrderStart();
     _locationSub?.cancel();
     _animTimer?.cancel();
+    _etaTicker?.cancel();
     _mapController?.dispose();
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -297,9 +307,8 @@ class _MisonTrackingScreenState extends State<MisonTrackingScreen>
       if (route != null && mounted) {
         setState(() {
           _routePoints = _decodePolyline(route.encodedPolyline);
-          _etaText = route.durationText;
+          _route = route;
           _distanceText = route.distanceText;
-          _etaSeconds = route.seconds;
         });
       }
     } finally {
@@ -617,7 +626,7 @@ class _MisonTrackingScreenState extends State<MisonTrackingScreen>
                           // Arrivée estimée
                           if (_etaSeconds != null)
                             Text(
-                              'Arrivée ~${formatArrivalTime(_etaSeconds!)}',
+                              'Arrivée ~${_route!.arrivalTime}',
                               style: TextStyle(
                                 fontSize: 14,
                                 color: Colors.black45,

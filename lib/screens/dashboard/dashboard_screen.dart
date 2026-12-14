@@ -169,11 +169,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 if (appConfigurationStore.isEnableChat)
                   NavigationDestination(
                     icon: UnreadBadge(
-                      count: ChatUnreadStore.ordersTotal,
+                      count: ChatUnreadStore.discussionsTotal,
                       child: ic_chat.iconImage(color: appTextSecondaryColor),
                     ),
                     selectedIcon: UnreadBadge(
-                      count: ChatUnreadStore.ordersTotal,
+                      count: ChatUnreadStore.discussionsTotal,
                       child: ic_chat.iconImage(color: kMisonGold),
                     ),
                     label: language.lblChat,

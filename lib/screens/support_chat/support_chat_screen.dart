@@ -74,6 +74,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   StreamSubscription? _historySub;
   StreamSubscription? _newMessageSub;
   StreamSubscription? _updatedSub;
+  StreamSubscription? _readSub;
   StreamSubscription? _deletedSub;
   StreamSubscription? _connectionSub;
   StreamSubscription? _errorSub;
@@ -173,6 +174,17 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         setState(() {
           for (final m in _messages) {
             if (m.id == msg.id) m.applyUpdate(msg);
+          }
+        });
+        _saveCache();
+      });
+      // L'autre a lu : mes messages passent en coches bleues, « Vu ».
+      _readSub?.cancel();
+      _readSub = _service.readByOtherStream.listen((_) {
+        if (!mounted) return;
+        setState(() {
+          for (final m in _messages) {
+            if (m.isMe) m.isRead = true;
           }
         });
         _saveCache();
@@ -386,6 +398,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     _historySub?.cancel();
     _newMessageSub?.cancel();
     _updatedSub?.cancel();
+    _readSub?.cancel();
     _deletedSub?.cancel();
     _connectionSub?.cancel();
     _errorSub?.cancel();
@@ -693,6 +706,14 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     );
   }
 
+  /// Mon dernier message envoyé (pas un message du serveur).
+  SupportChatMessage? get _lastSentByMe {
+    for (final m in _messages.reversed) {
+      if (m.isMe && !m.isSystem && m.status == MessageStatus.sent) return m;
+    }
+    return null;
+  }
+
   Widget _buildMessageBubble(SupportChatMessage msg) {
     if (msg.isCall) return _buildCallEvent(msg);
     final isMe = msg.isMe;
@@ -788,8 +809,26 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                         ],
                       ),
                     )
-                  else
-                    const Icon(Icons.done_all, size: 12, color: Colors.grey),
+                  else ...[
+                    // Comme WhatsApp : ✓ gris = envoyé, ✓✓ bleu = lu.
+                    Icon(
+                      msg.isRead ? Icons.done_all : Icons.done,
+                      size: 14,
+                      color: msg.isRead ? const Color(0xFF34B7F1) : Colors.grey,
+                    ),
+                    // Dernier message envoyé : « Vu » ou « Pas encore lu », en
+                    // toutes lettres (le client sait s'il doit attendre).
+                    if (identical(msg, _lastSentByMe)) ...[
+                      4.width,
+                      Text(
+                        msg.isRead ? 'Vu' : 'Pas encore lu',
+                        style: secondaryTextStyle(
+                          size: 12,
+                          color: msg.isRead ? const Color(0xFF1C8FC0) : null,
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
               ],
             ),

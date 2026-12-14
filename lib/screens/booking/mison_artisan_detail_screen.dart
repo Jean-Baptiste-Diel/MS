@@ -135,12 +135,12 @@ class MisonArtisanDetailScreen extends StatelessWidget {
                                           size: 15, color: kMisonGold)),
                                 ]),
                               ],
-                              if (artisan.averageRating != null) ...[
+                              if (artisan.hasRating) ...[
                                 6.height,
-                                // Appui : liste des avis laissés par les clients.
+                                // Appui : liste des avis (à partir de 3 avis).
                                 GestureDetector(
                                   behavior: HitTestBehavior.opaque,
-                                  onTap: () => _openReviews(context),
+                                  onTap: artisan.canShowReviews ? () => _openReviews(context) : null,
                                   child: Row(children: [
                                     Icon(Icons.star_rounded,
                                         size: 15, color: ratingBarColor),
@@ -150,11 +150,13 @@ class MisonArtisanDetailScreen extends StatelessWidget {
                                       style: boldTextStyle(
                                           size: 15, color: ratingBarColor),
                                     ),
-                                    6.width,
-                                    Text('Voir les avis',
-                                        style: boldTextStyle(size: 13, color: kMisonGold,
-                                            decoration: TextDecoration.underline,
-                                            decorationColor: kMisonGold)),
+                                    if (artisan.canShowReviews) ...[
+                                      6.width,
+                                      Text('Voir les avis',
+                                          style: boldTextStyle(size: 13, color: kMisonGold,
+                                              decoration: TextDecoration.underline,
+                                              decorationColor: kMisonGold)),
+                                    ],
                                   ]),
                                 ),
                               ],

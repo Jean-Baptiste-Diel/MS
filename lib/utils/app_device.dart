@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:nb_utils/nb_utils.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 /// Téléphone et version de l'app, envoyés au serveur avec chaque requête :
 /// l'équipe voit dans le back-office qui est sur iPhone ou Android, et qui
@@ -9,6 +10,8 @@ import 'package:nb_utils/nb_utils.dart';
 /// - X-App-Platform : « ios » ou « android »
 /// - X-App-Os       : « iOS 18.1 », « Android 14 »
 /// - X-App-Version  : « 1.0.3 (34) »
+/// - X-App-Permissions : « notification=granted,microphone=denied,... »
+///   (le super user voit dans le back-office les autorisations refusées)
 final Map<String, String> appDeviceHeaders = {};
 
 /// Lu une fois au démarrage (avant runApp). Ne lève jamais.
@@ -26,6 +29,36 @@ Future<void> loadAppDeviceHeaders() async {
   } catch (_) {
     // Infos indisponibles : le système suffit.
   }
+  await refreshAppPermissionsHeader();
+}
+
+/// Autorisations du téléphone, relues au démarrage et à chaque retour dans
+/// l'app (l'utilisateur a pu les changer dans les Réglages). Ne lève jamais.
+Future<void> refreshAppPermissionsHeader() async {
+  if (!Platform.isIOS && !Platform.isAndroid) return;
+  const permissions = {
+    'notification': Permission.notification,
+    'microphone': Permission.microphone,
+    'location': Permission.locationWhenInUse,
+    'camera': Permission.camera,
+  };
+  final parts = <String>[];
+  for (final entry in permissions.entries) {
+    try {
+      final status = await entry.value.status;
+      final value = status.isGranted || status.isProvisional
+          ? 'granted'
+          : status.isLimited
+              ? 'limited'
+              : status.isPermanentlyDenied || status.isRestricted
+                  ? 'blocked'
+                  : 'denied';
+      parts.add('${entry.key}=$value');
+    } catch (_) {
+      // Autorisation non gérée sur ce téléphone : ignorée.
+    }
+  }
+  if (parts.isNotEmpty) appDeviceHeaders['X-App-Permissions'] = parts.join(',');
 }
 
 /// « Version 18.1 (Build 22B83) » → « 18.1 ».

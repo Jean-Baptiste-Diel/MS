@@ -42,6 +42,8 @@ class SupportChatMessage {
   List<Map<String, String>> reactions;
   /// Message écrit par le serveur (prix, facture, appel) : ni modifiable ni supprimable.
   final bool isSystem;
+  /// Lu par l'autre personne (coches bleues, « Vu »).
+  bool isRead;
 
   SupportChatMessage({
     required this.id,
@@ -59,6 +61,7 @@ class SupportChatMessage {
     this.editedAt,
     List<Map<String, String>>? reactions,
     this.isSystem = false,
+    this.isRead = false,
   }) : reactions = reactions ?? [];
 
   static List<Map<String, String>> _parseReactions(dynamic raw) => raw is List
@@ -71,6 +74,7 @@ class SupportChatMessage {
   /// Reprend le contenu modifié et les réactions envoyés par le serveur.
   void applyUpdate(SupportChatMessage other) {
     content = other.content;
+    isRead = isRead || other.isRead;
     editedAt = other.editedAt;
     reactions = other.reactions;
   }
@@ -104,6 +108,7 @@ class SupportChatMessage {
       editedAt: json['edited_at']?.toString(),
       reactions: _parseReactions(json['reactions']),
       isSystem: json['is_system'] == true,
+      isRead: json['is_read'] == true,
     );
   }
 
@@ -123,6 +128,7 @@ class SupportChatMessage {
         'edited_at': editedAt,
         'reactions': reactions,
         'is_system': isSystem,
+        'is_read': isRead,
       };
 
   factory SupportChatMessage.fromCacheJson(Map<String, dynamic> json) => SupportChatMessage(
@@ -139,6 +145,7 @@ class SupportChatMessage {
         editedAt: json['edited_at']?.toString(),
         reactions: _parseReactions(json['reactions']),
         isSystem: json['is_system'] == true,
+        isRead: json['is_read'] == true,
       );
 
   factory SupportChatMessage.optimistic(String content) {
@@ -199,6 +206,9 @@ class SupportChatService {
   final _deletedController = StreamController<String>.broadcast();
   Stream<SupportChatMessage> get updatedStream => _updatedController.stream;
   Stream<String> get deletedStream => _deletedController.stream;
+  /// L'autre personne a lu mes messages (coches bleues).
+  final _readByOtherController = StreamController<void>.broadcast();
+  Stream<void> get readByOtherStream => _readByOtherController.stream;
 
   /// Comme WhatsApp : « edit » {content}, « delete », « react » {emoji}.
   Future<SupportChatMessage> messageAction(String id, String action, [Map<String, dynamic>? body]) async {
@@ -360,6 +370,10 @@ class SupportChatService {
         if (!message.isMe) _channel?.sink.add(jsonEncode({'type': 'read'}));
       } else if (type == 'message_updated') {
         if (!_updatedController.isClosed) _updatedController.add(SupportChatMessage.fromJson(json));
+      } else if (type == 'messages_read') {
+        if (json['reader_id']?.toString() != appStore.uid && !_readByOtherController.isClosed) {
+          _readByOtherController.add(null);
+        }
       } else if (type == 'message_deleted') {
         final id = json['id']?.toString() ?? '';
         if (id.isNotEmpty && !_deletedController.isClosed) _deletedController.add(id);
@@ -566,6 +580,7 @@ class SupportChatService {
     _channel?.sink.close();
     _historyController.close();
     _updatedController.close();
+    _readByOtherController.close();
     _deletedController.close();
     _newMessageController.close();
     _connectionController.close();

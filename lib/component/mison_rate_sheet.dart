@@ -7,21 +7,25 @@ import 'package:nb_utils/nb_utils.dart';
 /// Panneau « Noter le prestataire » (même style que le panneau d'annulation) :
 /// étoiles vides au départ, commentaire facultatif, envoi avec chargement.
 /// Retourne true si l'avis a été envoyé.
-Future<bool> showMisonRateSheet(BuildContext context, {required String orderId, String? artisanName}) async {
+/// rateClient : l'ouvrier note le client (même panneau, textes adaptés).
+Future<bool> showMisonRateSheet(BuildContext context,
+    {required String orderId, String? artisanName, bool rateClient = false}) async {
   final rated = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useRootNavigator: true, // au-dessus de la barre de navigation du bas
     backgroundColor: Colors.transparent,
-    builder: (_) => _RateSheet(orderId: orderId, artisanName: artisanName),
+    builder: (_) => _RateSheet(orderId: orderId, artisanName: artisanName, rateClient: rateClient),
   );
   return rated ?? false;
 }
 
 class _RateSheet extends StatefulWidget {
   final String orderId;
+  /// Nom de la personne notée (l'ouvrier, ou le client si rateClient).
   final String? artisanName;
-  const _RateSheet({required this.orderId, this.artisanName});
+  final bool rateClient;
+  const _RateSheet({required this.orderId, this.artisanName, this.rateClient = false});
 
   @override
   State<_RateSheet> createState() => _RateSheetState();
@@ -44,7 +48,11 @@ class _RateSheetState extends State<_RateSheet> {
     if (_isLoading || _rating == 0) return;
     setState(() => _isLoading = true);
     try {
-      await rateMisonOrder(widget.orderId, _rating, _comment.text.trim());
+      if (widget.rateClient) {
+        await rateMisonClient(widget.orderId, _rating, _comment.text.trim());
+      } else {
+        await rateMisonOrder(widget.orderId, _rating, _comment.text.trim());
+      }
       if (!mounted) return;
       Navigator.pop(context, true);
       TopToast.show(message: 'Merci pour votre avis !', type: TopToastType.success);
@@ -96,10 +104,17 @@ class _RateSheetState extends State<_RateSheet> {
                   textAlign: TextAlign.center, style: boldTextStyle(size: 20, color: kMisonDark)),
               8.height,
               Text(
-                name.isEmpty ? 'Comment s\'est passée la prestation ?' : 'Comment s\'est passée la prestation avec $name ?',
+                widget.rateClient
+                    ? (name.isEmpty ? 'Comment s\'est passé votre travail avec ce client ?' : 'Comment s\'est passé votre travail avec $name ?')
+                    : (name.isEmpty ? 'Comment s\'est passée la prestation ?' : 'Comment s\'est passée la prestation avec $name ?'),
                 textAlign: TextAlign.center,
                 style: secondaryTextStyle(size: 14),
               ),
+              if (widget.rateClient) ...[
+                6.height,
+                Text('Votre note reste privée : le client ne la voit pas.',
+                    textAlign: TextAlign.center, style: secondaryTextStyle(size: 12)),
+              ],
               18.height,
 
               // Étoiles : vides au départ, un appui remplit jusqu'à celle touchée.

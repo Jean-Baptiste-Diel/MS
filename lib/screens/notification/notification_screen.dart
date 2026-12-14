@@ -97,7 +97,54 @@ class _NotificationScreenState extends State<NotificationScreen> {
       } else {
         await MisonOrderDetailScreen(orderId: n.orderId!).launch(context);
       }
+      return;
     }
+    // Sans commande (annonce de l'équipe…) : le message en entier.
+    _showFull(n);
+  }
+
+  void _showFull(MisonNotification n) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                16.height,
+                SelectableText(n.title, style: boldTextStyle(size: 17, color: kMisonDark)),
+                if (n.body.isNotEmpty) ...[
+                  10.height,
+                  SelectableText(n.body, style: primaryTextStyle(size: 15, height: 1.45)),
+                ],
+                20.height,
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text('Fermer', style: boldTextStyle(color: kMisonGold)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override

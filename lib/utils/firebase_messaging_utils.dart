@@ -163,7 +163,7 @@ Future<void> showSimpleLocalNotification({
       requestAlertPermission: false,
     );
     await plugin.initialize(const InitializationSettings(android: android, iOS: darwin, macOS: darwin));
-    const details = NotificationDetails(
+    final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _kChannelId, _kChannelName,
         importance: Importance.high,
@@ -172,9 +172,11 @@ Future<void> showSimpleLocalNotification({
         sound: _kSound,
         icon: '@drawable/ic_stat_ic_notification',
         autoCancel: true,
+        // Texte entier, dépliable.
+        styleInformation: BigTextStyleInformation(body, contentTitle: title),
       ),
-      iOS: DarwinNotificationDetails(sound: _kIosSound),
-      macOS: DarwinNotificationDetails(),
+      iOS: const DarwinNotificationDetails(sound: _kIosSound),
+      macOS: const DarwinNotificationDetails(),
     );
     await plugin.show(id, title, body, details);
   } catch (_) {}
@@ -434,6 +436,8 @@ void handleNotificationClick(RemoteMessage message) {
 
   // Support (réponse de l'équipe, ex. facture) : ouvre le chat support
   if (message.data['type'] == 'SUPPORT_MESSAGE') {
+    // L'équipe voit que la notification a été ouverte (messages groupés).
+    markChatMessageOpened(message.data['message_id']?.toString() ?? '');
     navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => const SupportChatScreen()));
     return;
   }
@@ -541,7 +545,10 @@ void showNotification(int id, String title, String message, RemoteMessage remote
     priority: Priority.high,
     icon: '@drawable/ic_stat_ic_notification',
     largeIcon: remoteMessage.data.containsKey("image_url") ? FilePathAndroidBitmap(await _downloadAndSaveFile(remoteMessage.data["image_url"], 'largeIcon')) : null,
-    styleInformation: remoteMessage.data.containsKey("image_url") ? bigPictureStyleInformation : null,
+    // Sans image : texte entier, dépliable (sinon Android coupe à une ligne).
+    styleInformation: remoteMessage.data.containsKey("image_url")
+        ? bigPictureStyleInformation
+        : BigTextStyleInformation(parseHtmlString(message), contentTitle: title),
   );
 
   var darwinPlatformChannelSpecifics = DarwinNotificationDetails(sound: typeSound.iosSound);

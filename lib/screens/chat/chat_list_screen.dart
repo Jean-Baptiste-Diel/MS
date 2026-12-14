@@ -10,13 +10,17 @@ import 'package:booking_system_flutter/main.dart';
 import 'package:booking_system_flutter/model/mison_order_model.dart';
 import 'package:booking_system_flutter/network/rest_apis.dart';
 import 'package:booking_system_flutter/screens/chat/mison_order_chat_screen.dart';
+import 'package:booking_system_flutter/network/network_utils.dart';
+import 'package:booking_system_flutter/screens/support_chat/support_chat_screen.dart';
+import 'package:booking_system_flutter/utils/colors.dart';
 import 'package:booking_system_flutter/utils/constant.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:nb_utils/nb_utils.dart';
 
-/// Discussions de l'utilisateur : une par commande ayant un ouvrier rattaché.
-/// Ouvre le chat temps réel (WebSocket) de la commande.
+/// Discussions de l'utilisateur : une par commande ayant un ouvrier rattaché,
+/// et en tête la conversation avec le support MISON dès qu'elle a un message
+/// (message de l'équipe compris). Ouvre le chat temps réel (WebSocket).
 class ChatListScreen extends StatefulWidget {
   @override
   _ChatListScreenState createState() => _ChatListScreenState();
@@ -43,8 +47,39 @@ class _ChatListScreenState extends State<ChatListScreen> with AutoRefreshMixin {
   /// Liste affichée depuis le téléphone (pas de réseau).
   bool _offline = false;
 
+  /// Dernier message de la conversation avec le support (null : aucune).
+  Map<String, dynamic>? _supportLast;
+
+  /// Conversation support la plus récente ayant un message. Sans réseau :
+  /// on garde la dernière connue.
+  Future<void> _fetchSupport() async {
+    try {
+      final data = await handleResponse(
+        await buildHttpResponse('chat/conversations', method: HttpMethodType.GET),
+      );
+      if (data is! List) return;
+      Map<String, dynamic>? last;
+      for (final c in data) {
+        if (c is Map && c['kind'] == 'support' && c['last_message'] is Map) {
+          final m = Map<String, dynamic>.from(c['last_message'] as Map);
+          if (last == null || (m['created_at'] ?? '').toString().compareTo((last['created_at'] ?? '').toString()) > 0) {
+            last = m;
+          }
+        }
+      }
+      if (mounted) setState(() => _supportLast = last);
+    } catch (_) {}
+  }
+
+  Future<void> _openSupport() async {
+    await const SupportChatScreen().launch(context);
+    ChatUnreadStore.refresh();
+    if (mounted) setState(_load);
+  }
+
   @override
   Future<void> onAutoRefresh() async {
+    _fetchSupport();
     final res = await _fetch();
     ChatUnreadStore.refresh();
     if (mounted) setState(() { _future = Future.value(res); });
@@ -52,6 +87,7 @@ class _ChatListScreenState extends State<ChatListScreen> with AutoRefreshMixin {
 
   void _load() {
     _future = _fetch();
+    _fetchSupport();
     ChatUnreadStore.refresh();
   }
 
@@ -105,13 +141,14 @@ class _ChatListScreenState extends State<ChatListScreen> with AutoRefreshMixin {
               .where((o) => o.id != null && o.canChat)
               .toList();
 
+          final support = _supportLast;
           return RefreshIndicator(
             color: kMisonGold,
             onRefresh: () async {
               setState(_load);
               await _future;
             },
-            child: chats.isEmpty
+            child: chats.isEmpty && support == null
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
@@ -128,19 +165,33 @@ class _ChatListScreenState extends State<ChatListScreen> with AutoRefreshMixin {
                 : ListView.separated(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    itemCount: chats.length,
+                    itemCount: chats.length + (support != null ? 1 : 0),
                     separatorBuilder: (_, __) => 10.height,
                     // Pastille du nombre de messages non lus, comme WhatsApp.
-                    itemBuilder: (_, i) => ValueListenableBuilder<Map<String, int>>(
-                      valueListenable: ChatUnreadStore.byOrder,
-                      builder: (_, unread, __) => _ChatTile(
-                        order: chats[i],
-                        peerName: _peerName(chats[i]),
-                        peerPhoto: _isProvider ? null : chats[i].artisan?.profilePictureUrl,
-                        unread: unread[chats[i].id] ?? 0,
-                        onTap: () => _openChat(chats[i]),
-                      ),
-                    ),
+                    itemBuilder: (_, index) {
+                      // Support MISON toujours en tête.
+                      if (support != null && index == 0) {
+                        return ValueListenableBuilder<int>(
+                          valueListenable: ChatUnreadStore.support,
+                          builder: (_, unread, __) => _SupportTile(
+                            last: support,
+                            unread: unread,
+                            onTap: _openSupport,
+                          ),
+                        );
+                      }
+                      final i = index - (support != null ? 1 : 0);
+                      return ValueListenableBuilder<Map<String, int>>(
+                        valueListenable: ChatUnreadStore.byOrder,
+                        builder: (_, unread, __) => _ChatTile(
+                          order: chats[i],
+                          peerName: _peerName(chats[i]),
+                          peerPhoto: _isProvider ? null : chats[i].artisan?.profilePictureUrl,
+                          unread: unread[chats[i].id] ?? 0,
+                          onTap: () => _openChat(chats[i]),
+                        ),
+                      );
+                    },
                   ),
           );
         },
@@ -261,4 +312,130 @@ class _ChatTile extends StatelessWidget {
   Widget _initial(String initial) => Center(
         child: Text(initial, style: boldTextStyle(size: 20, color: kMisonGold)),
       );
+}
+
+/// Conversation avec le support MISON, en tête des discussions : logo,
+/// aperçu du dernier message, pastille des non lus.
+class _SupportTile extends StatelessWidget {
+  final Map<String, dynamic> last;
+  final int unread;
+  final VoidCallback onTap;
+
+  const _SupportTile({required this.last, required this.unread, required this.onTap});
+
+  String get _preview {
+    final mine = last['sender_id']?.toString() == appStore.userId.toString();
+    final String text;
+    switch (last['message_type']?.toString()) {
+      case 'image':
+        text = 'Photo';
+        break;
+      case 'video':
+        text = 'Vidéo';
+        break;
+      case 'audio':
+        text = 'Message vocal';
+        break;
+      case 'call':
+        text = 'Appel';
+        break;
+      default:
+        text = (last['content'] ?? '').toString().replaceAll('\n', ' ');
+    }
+    return mine ? 'Vous : $text' : text;
+  }
+
+  IconData? get _icon {
+    switch (last['message_type']?.toString()) {
+      case 'image':
+        return Icons.photo_camera_rounded;
+      case 'video':
+        return Icons.videocam_rounded;
+      case 'audio':
+        return Icons.mic_rounded;
+      case 'call':
+        return Icons.call_rounded;
+      default:
+        return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: context.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: kMisonGold.withValues(alpha: 0.35)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            // Photo du support : le « M » de MISON sur fond blanc, cerclé d'or
+            // (le logo complet, carré et avec son fond, était illisible en rond).
+            Container(
+              width: 52,
+              height: 52,
+              padding: const EdgeInsets.fromLTRB(11, 12, 11, 10),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white,
+                border: Border.all(color: kMisonGold, width: 1.5),
+              ),
+              child: Image.asset('assets/logo/logo_symbol.png', fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.support_agent_rounded, color: kMisonGold)),
+            ),
+            14.width,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Support MISON',
+                      style: boldTextStyle(size: unread > 0 ? 17 : 16, color: kMisonDark),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                  3.height,
+                  Row(
+                    children: [
+                      if (_icon != null) ...[
+                        Icon(_icon, size: 15, color: appTextSecondaryColor),
+                        4.width,
+                      ],
+                      Expanded(
+                        child: Text(_preview,
+                            style: unread > 0
+                                ? boldTextStyle(size: 14, color: kMisonDark)
+                                : secondaryTextStyle(size: 14),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            8.width,
+            if (unread > 0)
+              UnreadCountBubble(count: unread)
+            else
+              Container(
+                width: 38,
+                height: 38,
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: kMisonGold),
+                child: const Icon(Icons.support_agent_rounded, color: Colors.white, size: 20),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

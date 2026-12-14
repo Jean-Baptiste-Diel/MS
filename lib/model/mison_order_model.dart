@@ -58,6 +58,8 @@ class MisonOrder {
   int? serverClientTotal;  // client_total : prestation + frais de service
   int? clientRating;
   String? clientReview;
+  /// Note donnée au client par l'ouvrier (vue par l'ouvrier seulement).
+  int? artisanRating;
   String? createdAt;
   String? updatedAt;
   String? enRouteAt;  // l'ouvrier est parti chez le client (« Aller chez le client »)
@@ -122,6 +124,7 @@ class MisonOrder {
     this.serverClientTotal,
     this.clientRating,
     this.clientReview,
+    this.artisanRating,
     this.createdAt,
     this.updatedAt,
     this.enRouteAt,
@@ -163,6 +166,7 @@ class MisonOrder {
           ? int.tryParse(json['client_rating'].toString())
           : null,
       clientReview: json['client_review']?.toString(),
+      artisanRating: json['artisan_rating'] != null ? int.tryParse(json['artisan_rating'].toString()) : null,
       createdAt: json['created_at']?.toString(),
       updatedAt: json['updated_at']?.toString(),
       enRouteAt: json['en_route_at']?.toString(),
@@ -208,6 +212,7 @@ class MisonOrder {
       'realization_fee': realizationFee,
       'client_rating': clientRating,
       'client_review': clientReview,
+      'artisan_rating': artisanRating,
       'created_at': createdAt,
       'updated_at': updatedAt,
     };
@@ -281,6 +286,10 @@ class MisonOrder {
 
   /// Can rate: only completed orders without rating
   bool get canRate => isCompleted && clientRating == null;
+
+  /// L'ouvrier peut noter le client dès la fin du travail (en attente du
+  /// paiement ou payée), une seule fois.
+  bool get canRateClient => (isAwaitingRealizationPayment || isCompleted) && artisanRating == null;
 
   /// Commande active : un ouvrier est rattaché à la commande, qu'il l'ait
   /// acceptée lui-même (ACCEPTED) ou qu'un admin la lui ait affectée (ASSIGNED).
@@ -486,6 +495,12 @@ class MisonArtisanInfo {
 
   String get fullName => '${firstName ?? ''} ${lastName ?? ''}'.trim();
   num get rating => num.tryParse(averageRating ?? '0') ?? 0;
+
+  /// Note affichée seulement si l'ouvrier a déjà au moins un avis.
+  bool get hasRating => (totalReviews ?? 0) > 0 && rating > 0;
+
+  /// « Voir les avis » seulement à partir de 3 avis.
+  bool get canShowReviews => (totalReviews ?? 0) >= 3;
 }
 
 /// Response for POST /api/orders/{id}/call-token

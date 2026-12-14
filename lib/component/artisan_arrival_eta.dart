@@ -54,11 +54,11 @@ class _ArtisanArrivalEtaState extends State<ArtisanArrivalEta> {
     final String text;
     if (eta == null) {
       text = widget.fallback;
-    } else if (eta.seconds < 60) {
+    } else if (eta.remainingSeconds < 90 && !eta.isLate) {
       text = 'Arrive dans moins d\'une minute';
     } else {
-      // Comme Google Maps : heure d'arrivée + durée restante.
-      text = 'Arrivée ~${eta.arrivalTime} · ${eta.durationText}';
+      // Comme Google Maps : heure d'arrivée + durée restante, à jour.
+      text = 'Arrivée ~${eta.arrivalTime} · ${eta.remainingText}';
     }
     return Text(text, style: widget.style ?? boldTextStyle(size: 16), maxLines: 2, overflow: TextOverflow.ellipsis);
   }

@@ -844,7 +844,7 @@ class _MisonOrderSearchingScreenState extends State<MisonOrderSearchingScreen>
       final eta = _tracker?.eta;
       final detail = eta == null
           ? 'En route vers votre adresse.'
-          : 'Arrivée vers ${eta.arrivalTime} · ${eta.durationText} · ${eta.distanceText}';
+          : 'Arrivée vers ${eta.arrivalTime} · ${eta.remainingText} · ${eta.distanceText}';
       return ('$who est en route', detail, Icons.directions_car_rounded);
     }
     if (order.isPendingDirectRequest) {
@@ -887,7 +887,8 @@ class _MisonOrderSearchingScreenState extends State<MisonOrderSearchingScreen>
     final artisan = order.artisan;
     if (artisan == null) return const SizedBox.shrink();
     final reviews = artisan.totalReviews ?? 0;
-    final canOpenReviews = (artisan.id ?? '').isNotEmpty;
+    // « Voir les avis » à partir de 3 avis ; pas de note sans avis.
+    final canOpenReviews = (artisan.id ?? '').isNotEmpty && artisan.canShowReviews;
     return GestureDetector(
       onTap: canOpenReviews
           ? () => MisonArtisanReviewsScreen(artisanId: artisan.id!, artisanName: artisan.fullName).launch(context)
@@ -920,6 +921,7 @@ class _MisonOrderSearchingScreenState extends State<MisonOrderSearchingScreen>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (artisan.hasRating) ...[
                   6.height,
                   Row(
                     children: [
@@ -936,13 +938,14 @@ class _MisonOrderSearchingScreenState extends State<MisonOrderSearchingScreen>
                       6.width,
                       Flexible(
                         child: Text(
-                          reviews == 0 ? 'Nouveau' : '${artisan.rating.toStringAsFixed(1)} ($reviews avis)',
+                          '${artisan.rating.toStringAsFixed(1)} ($reviews avis)',
                           style: secondaryTextStyle(size: 12),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
                   ),
+                  ],
                   if (canOpenReviews) ...[
                     6.height,
                     Row(
