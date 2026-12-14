@@ -348,7 +348,7 @@ class _SupportTile extends StatelessWidget {
   IconData? get _icon {
     switch (last['message_type']?.toString()) {
       case 'image':
-        return Icons.photo_camera_rounded;
+        return Icons.camera_alt_rounded;
       case 'video':
         return Icons.videocam_rounded;
       case 'audio':

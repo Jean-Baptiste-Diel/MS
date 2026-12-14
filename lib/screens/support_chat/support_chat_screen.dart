@@ -812,7 +812,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                   else ...[
                     // Comme WhatsApp : ✓ gris = envoyé, ✓✓ bleu = lu.
                     Icon(
-                      msg.isRead ? Icons.done_all : Icons.done,
+                      msg.isRead ? Icons.done_all : Icons.check,
                       size: 14,
                       color: msg.isRead ? const Color(0xFF34B7F1) : Colors.grey,
                     ),

@@ -787,7 +787,7 @@ class _MisonArtisansMapScreenState extends State<MisonArtisansMapScreen> {
                     4.width,
                     const Tooltip(
                       message: 'Identifié : pièce d\'identité vérifiée par MISON',
-                      child: Icon(Icons.badge_rounded, size: 16, color: Color(0xFF2F6FD6)),
+                      child: Icon(Icons.badge_outlined, size: 16, color: Color(0xFF2F6FD6)),
                     ),
                   ],
                   if (a['is_certified'] == true) ...[
