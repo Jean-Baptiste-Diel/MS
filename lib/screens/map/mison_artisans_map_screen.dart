@@ -781,9 +781,21 @@ class _MisonArtisansMapScreenState extends State<MisonArtisansMapScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  // Identifié : pièce d'identité vérifiée par MISON ;
+                  // Certifié : preuve de profession vérifiée.
+                  if (a['is_identified'] == true) ...[
+                    4.width,
+                    const Tooltip(
+                      message: 'Identifié : pièce d\'identité vérifiée par MISON',
+                      child: Icon(Icons.badge_outlined, size: 16, color: Color(0xFF2F6FD6)),
+                    ),
+                  ],
                   if (a['is_certified'] == true) ...[
                     4.width,
-                    const Icon(Icons.verified_rounded, size: 16, color: Color(0xFF1E88E5)),
+                    const Tooltip(
+                      message: 'Certifié : métier vérifié par MISON',
+                      child: Icon(Icons.verified_rounded, size: 16, color: Color(0xFFC49716)),
+                    ),
                   ],
                 ]),
                 2.height,
@@ -803,9 +815,9 @@ class _MisonArtisansMapScreenState extends State<MisonArtisansMapScreen> {
           ]),
           10.height,
           Wrap(spacing: 12, runSpacing: 6, children: [
-            _info(
-                Icons.star_rounded, reviews > 0 ? '${rating.toStringAsFixed(1)} ($reviews avis)' : 'Pas encore d\'avis',
-                color: Colors.amber.shade700),
+            // Pas de note sans avis.
+            if (reviews > 0 && rating > 0)
+              _info(Icons.star_rounded, '${rating.toStringAsFixed(1)} ($reviews avis)', color: Colors.amber.shade700),
             if (distance != null) _info(Icons.near_me_outlined, '≈ ${_formatKm(distance)}'),
             if (years > 0) _info(Icons.work_history_outlined, '$years an${years > 1 ? 's' : ''} d\'expérience'),
             _info(
@@ -816,6 +828,8 @@ class _MisonArtisansMapScreenState extends State<MisonArtisansMapScreen> {
           ]),
           14.height,
           Row(children: [
+            // « Voir les avis » à partir de 3 avis.
+            if (reviews >= 3)
             Expanded(
               child: OutlinedButton(
                 onPressed: () => _openReviews(a),
@@ -829,7 +843,7 @@ class _MisonArtisansMapScreenState extends State<MisonArtisansMapScreen> {
             ),
             // En mission ou indisponible : pas de commande possible.
             if (available) ...[
-            10.width,
+            if (reviews >= 3) 10.width,
             Expanded(
               child: ElevatedButton(
                 onPressed: () => _order(a),

@@ -74,6 +74,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   StreamSubscription? _historySub;
   StreamSubscription? _newMessageSub;
   StreamSubscription? _updatedSub;
+  StreamSubscription? _readSub;
   StreamSubscription? _deletedSub;
   StreamSubscription? _connectionSub;
   StreamSubscription? _errorSub;
@@ -173,6 +174,17 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         setState(() {
           for (final m in _messages) {
             if (m.id == msg.id) m.applyUpdate(msg);
+          }
+        });
+        _saveCache();
+      });
+      // L'autre a lu : mes messages passent en coches bleues, « Vu ».
+      _readSub?.cancel();
+      _readSub = _service.readByOtherStream.listen((_) {
+        if (!mounted) return;
+        setState(() {
+          for (final m in _messages) {
+            if (m.isMe) m.isRead = true;
           }
         });
         _saveCache();
@@ -386,6 +398,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     _historySub?.cancel();
     _newMessageSub?.cancel();
     _updatedSub?.cancel();
+    _readSub?.cancel();
     _deletedSub?.cancel();
     _connectionSub?.cancel();
     _errorSub?.cancel();
@@ -522,7 +535,50 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
       itemCount: _messages.length,
-      itemBuilder: (context, index) => _buildMessageBubble(_messages[index]),
+      itemBuilder: (context, index) {
+        final msg = _messages[index];
+        final bubble = _buildMessageBubble(msg);
+        // Premier message d'une journée : « Aujourd'hui », « Hier » ou la date.
+        final previous = index > 0 ? _messages[index - 1].createdAt : null;
+        if (previous != null && _sameDay(previous, msg.createdAt)) return bubble;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [_buildDaySeparator(msg.createdAt), bubble],
+        );
+      },
+    );
+  }
+
+  bool _sameDay(DateTime a, DateTime b) {
+    final x = a.toLocal(), y = b.toLocal();
+    return x.year == y.year && x.month == y.month && x.day == y.day;
+  }
+
+  /// Séparateur de jour, comme WhatsApp.
+  Widget _buildDaySeparator(DateTime when) {
+    final day = when.toLocal();
+    final now = DateTime.now();
+    final String label;
+    if (_sameDay(day, now)) {
+      label = "Aujourd'hui";
+    } else if (_sameDay(day, now.subtract(const Duration(days: 1)))) {
+      label = 'Hier';
+    } else if (now.difference(day).inDays < 7) {
+      final d = DateFormat('EEEE', 'fr_FR').format(day);
+      label = d[0].toUpperCase() + d.substring(1);
+    } else {
+      label = DateFormat(day.year == now.year ? 'd MMMM' : 'd MMMM y', 'fr_FR').format(day);
+    }
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.grey.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(label, style: secondaryTextStyle(size: 12, weight: FontWeight.w600)),
+      ),
     );
   }
 
@@ -693,6 +749,14 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     );
   }
 
+  /// Mon dernier message envoyé (pas un message du serveur).
+  SupportChatMessage? get _lastSentByMe {
+    for (final m in _messages.reversed) {
+      if (m.isMe && !m.isSystem && m.status == MessageStatus.sent) return m;
+    }
+    return null;
+  }
+
   Widget _buildMessageBubble(SupportChatMessage msg) {
     if (msg.isCall) return _buildCallEvent(msg);
     final isMe = msg.isMe;
@@ -722,7 +786,10 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
           Container(
             constraints: BoxConstraints(maxWidth: context.width() * 0.72),
             margin: const EdgeInsets.symmetric(vertical: 2),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            // Photo ou vidéo : simple liseré autour de l'image, comme WhatsApp.
+            padding: (msg.isImage || msg.isVideo)
+                ? const EdgeInsets.all(3)
+                : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: isFailed
                   ? const Color(0xFFB00020)
@@ -788,8 +855,26 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                         ],
                       ),
                     )
-                  else
-                    const Icon(Icons.done_all, size: 12, color: Colors.grey),
+                  else ...[
+                    // Comme WhatsApp : ✓ gris = envoyé, ✓✓ bleu = lu.
+                    Icon(
+                      msg.isRead ? Icons.done_all : Icons.check,
+                      size: 14,
+                      color: msg.isRead ? const Color(0xFF34B7F1) : Colors.grey,
+                    ),
+                    // Dernier message envoyé : « Vu » ou « Pas encore lu », en
+                    // toutes lettres (le client sait s'il doit attendre).
+                    if (identical(msg, _lastSentByMe)) ...[
+                      4.width,
+                      Text(
+                        msg.isRead ? 'Vu' : 'Pas encore lu',
+                        style: secondaryTextStyle(
+                          size: 12,
+                          color: msg.isRead ? const Color(0xFF1C8FC0) : null,
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
               ],
             ),
@@ -809,8 +894,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         child: Hero(
           tag: heroTag,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.memory(msg.localBytes!, width: 200, height: 200, fit: BoxFit.cover),
+            borderRadius: BorderRadius.circular(13),
+            child: Image.memory(msg.localBytes!, width: _mediaWidth, height: _mediaHeight, fit: BoxFit.cover),
           ),
         ),
       );
@@ -825,16 +910,16 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       child: Hero(
         tag: heroTag,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(13),
           child: CachedNetworkImage(
             imageUrl: url,
             cacheKey: imageCacheKey(url),
-            width: 200,
-            height: 200,
+            width: _mediaWidth,
+            height: _mediaHeight,
             fit: BoxFit.cover,
             placeholder: (_, __) => const SizedBox(
-              width: 200,
-              height: 200,
+              width: _mediaWidth,
+              height: _mediaHeight,
               child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: kMisonGold)),
             ),
             errorWidget: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white),
@@ -844,6 +929,10 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     );
   }
 
+  // Taille des photos et vidéos dans la discussion.
+  static const double _mediaWidth = 240;
+  static const double _mediaHeight = 260;
+
   /// Vidéo : vignette avec ▶, appui pour la lire en plein écran.
   Widget _buildVideoContent(SupportChatMessage msg) {
     final url = (msg.videoUrl != null && msg.videoUrl!.isNotEmpty)
@@ -852,9 +941,9 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     return GestureDetector(
       onTap: () => ChatVideoPlayer.open(context, url: url),
       child: Container(
-        width: 200,
-        height: 140,
-        decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
+        width: _mediaWidth,
+        height: 180,
+        decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(13)),
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -1435,6 +1524,28 @@ class _ChatInputState extends State<ChatInput> {
       _selectedImage = File(picked.path);
       _selectedVideo = null;
     });
+    await _previewAndSend();
+  }
+
+  /// Comme WhatsApp : la photo ou la vidéo en grand, une légende, Envoyer.
+  /// La légende part en message juste après la photo.
+  Future<void> _previewAndSend() async {
+    if (!_hasAttachment) return;
+    final caption = await Navigator.of(context).push<String>(MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => _MediaPreviewPage(image: _selectedImage, video: _selectedVideo, initialCaption: _textController.text),
+    ));
+    if (!mounted) return;
+    if (caption == null) {
+      setState(() {
+        _selectedImage = null;
+        _selectedVideo = null;
+      });
+      return;
+    }
+    // Texte déjà tapé : devenu la légende.
+    if (caption.isNotEmpty) _textController.clear();
+    await _send(caption: caption);
   }
 
   /// « Galerie » : une photo OU une vidéo, au choix dans la même galerie.
@@ -1453,6 +1564,7 @@ class _ChatInputState extends State<ChatInput> {
         _selectedImage = File(picked.path);
         _selectedVideo = null;
       });
+      await _previewAndSend();
     }
   }
 
@@ -1485,6 +1597,7 @@ class _ChatInputState extends State<ChatInput> {
       _selectedVideo = file;
       _selectedImage = null;
     });
+    await _previewAndSend();
   }
 
   void _showImageSourceSheet() {
@@ -1533,7 +1646,7 @@ class _ChatInputState extends State<ChatInput> {
     );
   }
 
-  Future<void> _send() async {
+  Future<void> _send({String caption = ''}) async {
     if (_isUploading) return;
 
     if (_selectedVideo != null) {
@@ -1542,6 +1655,7 @@ class _ChatInputState extends State<ChatInput> {
         final objectName = await widget.onUploadVideo(_selectedVideo!);
         if (!mounted) return;
         widget.onSend(objectName, 'video');
+        if (caption.isNotEmpty) widget.onSend(caption, 'text');
         setState(() => _selectedVideo = null);
       } catch (e) {
         if (!mounted) return;
@@ -1561,6 +1675,7 @@ class _ChatInputState extends State<ChatInput> {
           return;
         }
         widget.onSend(objectName, 'image');
+        if (caption.isNotEmpty) widget.onSend(caption, 'text');
         setState(() => _selectedImage = null);
       } catch (e) {
         if (!mounted) return;
@@ -1880,6 +1995,101 @@ class _ChatInputState extends State<ChatInput> {
                       _selectedImage = null;
                       _selectedVideo = null;
                     }),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aperçu avant l'envoi, comme WhatsApp : photo (zoomable) ou vidéo en plein
+/// écran sur fond noir, champ « Ajouter une légende » et bouton Envoyer.
+/// Renvoie la légende (vide possible), ou null si l'envoi est annulé.
+class _MediaPreviewPage extends StatefulWidget {
+  final File? image;
+  final File? video;
+  final String initialCaption;
+  const _MediaPreviewPage({this.image, this.video, this.initialCaption = ''});
+
+  @override
+  State<_MediaPreviewPage> createState() => _MediaPreviewPageState();
+}
+
+class _MediaPreviewPageState extends State<_MediaPreviewPage> {
+  late final TextEditingController _caption = TextEditingController(text: widget.initialCaption.trim());
+
+  @override
+  void dispose() {
+    _caption.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded, color: Colors.white),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: widget.video != null
+                ? Center(
+                    child: GestureDetector(
+                      onTap: () => ChatVideoPlayer.open(context, file: widget.video),
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), shape: BoxShape.circle),
+                        child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 48),
+                      ),
+                    ),
+                  )
+                : InteractiveViewer(
+                    maxScale: 4,
+                    child: Center(child: Image.file(widget.image!, fit: BoxFit.contain)),
+                  ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _caption,
+                      minLines: 1,
+                      maxLines: 4,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: 'Ajouter une légende…',
+                        hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+                        filled: true,
+                        fillColor: Colors.white.withValues(alpha: 0.12),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                      ),
+                    ),
+                  ),
+                  10.width,
+                  Container(
+                    decoration: const BoxDecoration(color: kMisonGold, shape: BoxShape.circle),
+                    child: IconButton(
+                      icon: const Icon(Icons.send_rounded, color: Colors.white),
+                      onPressed: () => Navigator.of(context).pop(_caption.text.trim()),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

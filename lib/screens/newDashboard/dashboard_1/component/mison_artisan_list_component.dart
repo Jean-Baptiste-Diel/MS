@@ -183,7 +183,7 @@ class ArtisanCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (artisan.averageRating != null) ...[
+                if (artisan.hasRating) ...[
                   Icon(Icons.star_rounded, size: 13, color: ratingBarColor),
                   2.width,
                   Text(artisan.rating.toStringAsFixed(1),

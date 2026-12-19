@@ -323,7 +323,7 @@ class _SignInScreenState extends State<SignInScreen> {
             Text('Compte bloqué', style: boldTextStyle(size: 18)),
             12.height,
             Text(
-              "Votre compte prestataire a été bloqué par l'équipe MISON. Vous ne pouvez pas vous connecter tant qu'il est bloqué.",
+              "Votre compte a été bloqué par l'équipe MISON. Vous ne pouvez pas vous connecter tant qu'il est bloqué.",
               style: secondaryTextStyle(size: 14),
               textAlign: TextAlign.center,
             ),

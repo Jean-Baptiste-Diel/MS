@@ -694,6 +694,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       MisonCallSession.current.value?.hangUp();
     }
     if (state == AppLifecycleState.resumed) {
+      // Autorisations peut-être changées dans les Réglages : relues pour le
+      // back-office (envoyées avec la requête suivante).
+      refreshAppPermissionsHeader();
       // Fins d'appel qui n'ont pas pu partir (réseau) : nouvel essai.
       flushPendingCallLogs();
       // Android, app en arrière-plan : « Accepter » sur l'écran d'appel du

@@ -22,6 +22,9 @@ class ChatUnreadStore {
   /// Conversation avec le support Mison.
   static final ValueNotifier<int> support = ValueNotifier(0);
 
+  /// Onglet Discussions du client : commandes et support (affiché en tête).
+  static final ValueNotifier<int> discussionsTotal = ValueNotifier(0);
+
   static Timer? _timer;
   static AppLifecycleListener? _lifecycle;
   static bool _loading = false;
@@ -47,6 +50,7 @@ class ChatUnreadStore {
       byOrder.value = orders;
       ordersTotal.value = (data['orders_total'] as num?)?.toInt() ?? 0;
       support.value = (data['support'] as num?)?.toInt() ?? 0;
+      discussionsTotal.value = ordersTotal.value + support.value;
     } catch (_) {
       // Réseau indisponible : on garde les derniers chiffres.
     } finally {
@@ -59,5 +63,6 @@ class ChatUnreadStore {
     byOrder.value = const {};
     ordersTotal.value = 0;
     support.value = 0;
+    discussionsTotal.value = 0;
   }
 }

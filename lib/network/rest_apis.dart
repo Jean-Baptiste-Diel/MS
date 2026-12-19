@@ -737,6 +737,15 @@ Future<MisonNotificationResponse> getMisonNotifications({bool offlineFallback = 
   }
 }
 
+/// POST /api/chat/messages/<id>/opened : notification d'un message de
+/// l'équipe ouverte (suivi « ouvert » des messages groupés du back-office).
+Future<void> markChatMessageOpened(String messageId) async {
+  if (messageId.isEmpty) return;
+  try {
+    await buildHttpResponse('chat/messages/$messageId/opened', method: HttpMethodType.POST, request: {});
+  } catch (_) {}
+}
+
 /// POST /api/notifications/read - Marque une notification ([id]) ou toutes comme lues
 Future<void> markMisonNotificationsRead({String? id}) async {
   final response = await buildHttpResponse(
@@ -1093,6 +1102,20 @@ Future<MisonActionResponse> artisanDecisionMisonOrder(String orderId, String dec
   } catch (e) {
     throw e;
   }
+}
+
+/// POST /api/orders/{id}/rate-client - L'ouvrier note le client (fin de prestation).
+/// Le client ne voit pas cette note ; l'équipe MISON la voit.
+Future<MisonActionResponse> rateMisonClient(String orderId, int rating, String review) async {
+  final request = MisonRateOrderRequest(rating: rating, review: review);
+  final response = await buildHttpResponse(
+    'orders/$orderId/rate-client',
+    request: request.toJson(),
+    method: HttpMethodType.POST,
+  );
+  final result = MisonActionResponse.fromJson(await handleResponse(response));
+  _orderChanged(orderId);
+  return result;
 }
 
 /// POST /api/orders/{id}/rate - Noter une commande complétée
@@ -1503,11 +1526,6 @@ Future<List<ProjectOffer>> getProjectOffers() async {
   final list = (res is Map ? res['data'] : null) as List? ?? [];
   return list.map((e) => ProjectOffer.fromJson(Map<String, dynamic>.from(e as Map))).toList();
 }
-
-/// POST /api/project-offers/{id}/accept ou /decline. Offre plus disponible
-/// (complet, annulé) : le serveur répond 409 avec un message, levé ici.
-Future<ProjectOffer> answerProjectOffer(String offerId, {required bool accept}) =>
-    _projectOfferAction(offerId, accept ? 'accept' : 'decline');
 
 /// POST /api/project-offers/{id}/withdraw : l'ouvrier se désiste, sa place
 /// redevient disponible pour les autres.

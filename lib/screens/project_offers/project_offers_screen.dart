@@ -99,7 +99,7 @@ class _ProjectOffersScreenState extends State<ProjectOffersScreen> {
     } else if (o.isMine && o.project.latitude != null && o.project.longitude != null) {
       bottom = _goldButton('Itinéraire vers le chantier',
           () => openChantierItinerary(context, o),
-          icon: Icons.directions_rounded);
+          icon: Icons.navigation_rounded);
     }
     return GestureDetector(
       onTap: () => _openDetail(o),
@@ -214,25 +214,6 @@ class _ProjectOffersBannerState extends State<ProjectOffersBanner> {
     _load();
   }
 
-  Future<void> _refuse(ProjectOffer offer) async {
-    final ok = await showMisonConfirmSheet(
-      context,
-      title: 'Refuser ce chantier',
-      subtitle: "L'offre sera retirée de votre liste.",
-      icon: Icons.event_busy_rounded,
-      confirmLabel: 'Oui, refuser',
-      danger: true,
-    );
-    if (!ok) return;
-    try {
-      await answerProjectOffer(offer.id, accept: false);
-      TopToast.show(message: 'Offre refusée', type: TopToastType.success);
-    } catch (e) {
-      TopToast.show(message: e.toString(), type: TopToastType.error);
-    }
-    _load();
-  }
-
   Future<void> _openList() async {
     await const ProjectOffersScreen().launch(context);
     _load();
@@ -277,7 +258,7 @@ class _ProjectOffersBannerState extends State<ProjectOffersBanner> {
         if (open.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: _NewProjectCard(offer: open.first, onRefuse: () => _refuse(open.first), onView: () => _view(open.first)),
+            child: _NewProjectCard(offer: open.first, onView: () => _view(open.first)),
           ),
         if (open.length > 1)
           Padding(
@@ -301,10 +282,9 @@ class _ProjectOffersBannerState extends State<ProjectOffersBanner> {
 /// chantier a le bouton Accepter).
 class _NewProjectCard extends StatelessWidget {
   final ProjectOffer offer;
-  final VoidCallback onRefuse;
   final VoidCallback onView;
 
-  const _NewProjectCard({required this.offer, required this.onRefuse, required this.onView});
+  const _NewProjectCard({required this.offer, required this.onView});
 
   @override
   Widget build(BuildContext context) {
@@ -352,36 +332,19 @@ class _NewProjectCard extends StatelessWidget {
               ]),
             ],
             16.height,
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: onRefuse,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFB3261E),
-                      side: const BorderSide(color: Color(0xFFE0E0E0)),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: Text('Refuser', style: boldTextStyle(color: const Color(0xFFB3261E))),
-                  ),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: onView,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _gold,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                12.width,
-                Expanded(
-                  flex: 2,
-                  child: ElevatedButton(
-                    onPressed: onView,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _gold,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: Text('Voir', style: boldTextStyle(color: Colors.white)),
-                  ),
-                ),
-              ],
+                child: Text('Voir', style: boldTextStyle(color: Colors.white)),
+              ),
             ),
           ],
         ),
@@ -455,10 +418,10 @@ Widget _offerCard(BuildContext context, ProjectOffer o, {bool highlighted = fals
                 // Nom du chantier et, en face, le statut (texte coloré, sans fond).
                 Row(
                   children: [
-                    const Icon(Icons.apartment_rounded, size: 16, color: _headerDark),
+                    const Icon(Icons.home_work_rounded, size: 16, color: _headerDark),
                     6.width,
                     Expanded(
-                      child: Text(p.title, style: boldTextStyle(size: 16, color: _headerDark), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      child: Text(p.projectType.isNotEmpty ? p.projectType : 'Chantier', style: boldTextStyle(size: 16, color: _headerDark), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
                     8.width,
                     Text(o.stateLabel, style: boldTextStyle(size: 14, color: color), maxLines: 1),
@@ -515,7 +478,7 @@ Widget _offerCard(BuildContext context, ProjectOffer o, {bool highlighted = fals
                       if (p.duration.isNotEmpty || days.isNotEmpty) ...[
                         4.height,
                         Row(children: [
-                          const Icon(Icons.timelapse_rounded, size: 12, color: Colors.grey),
+                          const Icon(Icons.schedule_rounded, size: 12, color: Colors.grey),
                           4.width,
                           Expanded(
                             child: Text(
@@ -576,7 +539,7 @@ Widget _offerCard(BuildContext context, ProjectOffer o, {bool highlighted = fals
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Icon(Icons.lock_clock_outlined, size: 16, color: Colors.grey),
+                  const Icon(Icons.lock_clock_rounded, size: 16, color: Colors.grey),
                   8.width,
                   Expanded(
                     child: Text(
@@ -646,51 +609,12 @@ class _ProjectOfferDetailScreenState extends State<ProjectOfferDetailScreen> {
   late ProjectOffer _offer = widget.offer;
   bool _busy = false;
 
-  Future<void> _answer(bool accept) async {
-    final ok = await showMisonConfirmSheet(
-      context,
-      title: accept ? 'Accepter ce chantier' : 'Refuser ce chantier',
-      subtitle: accept
-          ? 'Vous vous engagez à être présent sur le chantier « ${_offer.project.title} » comme ${_offer.trade}.'
-          : "L'offre sera retirée de votre liste.",
-      icon: accept ? Icons.construction_rounded : Icons.event_busy_rounded,
-      confirmLabel: accept ? "Oui, j'accepte" : 'Oui, refuser',
-      danger: !accept,
-    );
-    if (!ok) return;
-    setState(() => _busy = true);
-    try {
-      final updated = await answerProjectOffer(_offer.id, accept: accept);
-      TopToast.show(
-        message: accept ? 'Place obtenue : vous êtes sur ce chantier.' : 'Offre refusée',
-        type: TopToastType.success,
-      );
-      LiveStream().emit(LIVESTREAM_ARTISAN_HOME_REFRESH, true);
-      if (!mounted) return;
-      if (accept) {
-        // Adresse exacte, notes du client et itinéraire maintenant visibles.
-        setState(() => _offer = updated);
-      } else {
-        Navigator.of(context).pop();
-      }
-    } catch (e) {
-      TopToast.show(message: e.toString(), type: TopToastType.error);
-      // Complet ou annulé entre-temps : état à jour.
-      try {
-        final fresh = (await getProjectOffers()).where((o) => o.id == _offer.id).firstOrNull;
-        if (fresh != null && mounted) setState(() => _offer = fresh);
-      } catch (_) {}
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   /// Désistement : la place redevient disponible pour les autres ouvriers.
   Future<void> _withdraw() async {
     final ok = await showMisonConfirmSheet(
       context,
       title: 'Se désister du chantier',
-      subtitle: 'Votre place sur « ${_offer.project.title} » sera proposée à un autre ouvrier.',
+      subtitle: 'Votre place sur ce chantier sera libérée.',
       icon: Icons.event_busy_rounded,
       confirmLabel: 'Oui, me désister',
       danger: true,
@@ -714,25 +638,10 @@ class _ProjectOfferDetailScreenState extends State<ProjectOfferDetailScreen> {
   Widget build(BuildContext context) {
     final o = _offer;
     Widget? bottom;
-    if (o.isOpen) {
-      bottom = Column(children: [
-        _goldButton('Accepter', _busy ? null : () => _answer(true), busy: _busy),
-        8.height,
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: rejected,
-            side: BorderSide(color: rejected.withValues(alpha: 0.5)),
-            minimumSize: const Size(double.infinity, 44),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          onPressed: _busy ? null : () => _answer(false),
-          child: Text('Refuser', style: boldTextStyle(color: rejected, size: 14)),
-        ),
-      ]);
-    } else if (o.isMine) {
-      bottom = Column(children: [
+    if (o.isMine) {
+      bottom = Column(mainAxisSize: MainAxisSize.min, children: [
         if (o.project.latitude != null && o.project.longitude != null)
-          _goldButton('Itinéraire vers le chantier', () => openChantierItinerary(context, o), icon: Icons.directions_rounded),
+          _goldButton('Itinéraire vers le chantier', () => openChantierItinerary(context, o), icon: Icons.navigation_rounded),
         if (o.canWithdraw) ...[
           8.height,
           OutlinedButton(
@@ -750,21 +659,205 @@ class _ProjectOfferDetailScreenState extends State<ProjectOfferDetailScreen> {
     }
     return Scaffold(
       appBar: const MisonAppBar(title: 'Chantier'),
+      // Même présentation qu'une commande, en lecture seule : le prix par
+      // jour est fixé par MISON, l'ouvrier ne le propose pas.
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
-          _offerCard(context, o, full: true, bottom: bottom),
-          if (o.isOpen)
-            Text(
-              "Les notes du client s'affichent une fois la place obtenue, l'adresse exacte et "
-              "l'itinéraire 24 h avant le début. Les places partent aux premiers qui acceptent.",
-              textAlign: TextAlign.center,
-              style: secondaryTextStyle(size: 12),
+          _ProjectHeroCard(offer: o),
+          16.height,
+          _projectInfoCard(o),
+          if (o.isActive && !o.locationAvailable && o.locationAvailableAt != null) ...[
+            12.height,
+            _note(
+              Icons.lock_clock_rounded,
+              "L'adresse exacte et l'itinéraire seront disponibles le "
+              "${DateFormat("EEEE d MMMM 'à' HH:mm", 'fr_FR').format(o.locationAvailableAt!)}, "
+              '24 h avant le début. Vous serez prévenu.',
             ),
+          ],
+          if (o.project.description.isNotEmpty) ...[
+            16.height,
+            _PInfoCard(children: [
+              _PInfoRow(icon: Icons.notes_rounded, label: 'Description', value: o.project.description, maxLines: null),
+            ]),
+          ],
+          if (o.isMine && o.project.notes.isNotEmpty) ...[
+            16.height,
+            _PInfoCard(children: [
+              _PInfoRow(icon: Icons.sticky_note_2_outlined, label: 'Notes du client', value: o.project.notes, maxLines: null),
+            ]),
+          ],
+        ],
+      ),
+      bottomNavigationBar: bottom == null
+          ? null
+          : SafeArea(
+              child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: bottom),
+            ),
+    );
+  }
+
+  Widget _projectInfoCard(ProjectOffer o) {
+    final p = o.project;
+    final days = p.workDays.map((d) => _days[d] ?? d).join(', ');
+    final rows = <Widget>[
+      if (p.start != null) ...[
+        _PInfoRow(icon: Icons.calendar_today_rounded, label: 'Début', value: DateFormat('EEEE d MMMM yyyy', 'fr_FR').format(p.start!)),
+        _PInfoRow(icon: Icons.access_time_rounded, label: 'Heure', value: DateFormat('HH:mm').format(p.start!)),
+      ],
+      if (p.duration.isNotEmpty) _PInfoRow(icon: Icons.timelapse_rounded, label: 'Durée', value: p.duration),
+      if (days.isNotEmpty) _PInfoRow(icon: Icons.event_repeat_rounded, label: 'Jours de travail', value: days),
+      if (o.dailyRate != null && o.dailyRate! > 0)
+        _PInfoRow(
+          icon: Icons.payments_outlined,
+          label: 'Prix par jour (fixé par MISON)',
+          value: '${NumberFormat.decimalPattern('fr_FR').format(o.dailyRate)} F CFA',
+        ),
+      if (o.distanceKm != null && (o.isOpen || o.isActive))
+        _PInfoRow(
+          icon: Icons.social_distance_rounded,
+          label: 'Distance',
+          value: o.distanceKm! < 1 ? '${(o.distanceKm! * 1000).round()} m' : '${o.distanceKm!.toStringAsFixed(1)} km',
+        ),
+    ];
+    final children = <Widget>[];
+    for (var i = 0; i < rows.length; i++) {
+      if (i > 0) children.add(const Divider(height: 1));
+      children.add(rows[i]);
+    }
+    return _PInfoCard(children: children);
+  }
+
+  Widget _note(IconData icon, String text) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 16, color: Colors.grey),
+          8.width,
+          Expanded(child: Text(text, style: secondaryTextStyle(size: 13))),
+        ]),
+      );
+}
+
+/// En-tête du chantier, comme celui d'une commande : statut (texte coloré,
+/// sans fond), nom du chantier, métier et lieu.
+class _ProjectHeroCard extends StatelessWidget {
+  final ProjectOffer offer;
+
+  const _ProjectHeroCard({required this.offer});
+
+  @override
+  Widget build(BuildContext context) {
+    final o = offer;
+    final p = o.project;
+    final color = _offerStateColor(o);
+    final place = o.isMine && p.address.isNotEmpty ? p.address : p.zone;
+    return Container(
+      decoration: BoxDecoration(
+        color: context.cardColor,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.07), blurRadius: 16, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Row(children: [
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+              8.width,
+              Text(o.stateLabel, style: boldTextStyle(size: 15, color: color)),
+            ]),
+          ),
+          const Divider(height: 20),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.home_work_rounded, size: 40, color: _gold),
+                16.width,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(p.projectType.isNotEmpty ? 'Chantier · ${p.projectType}' : 'Chantier', style: secondaryTextStyle(size: 12)),
+                      2.height,
+                      Text(o.trade, style: boldTextStyle(size: 20), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      if (place.isNotEmpty) ...[
+                        6.height,
+                        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Icon(Icons.location_on_outlined, size: 14, color: Colors.grey),
+                          4.width,
+                          Expanded(child: Text(place, style: secondaryTextStyle(size: 14), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                        ]),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+class _PInfoCard extends StatelessWidget {
+  final List<Widget> children;
+
+  const _PInfoCard({required this.children});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        decoration: BoxDecoration(
+          color: context.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 3))],
+        ),
+        child: Column(children: children),
+      );
+}
+
+/// Ligne d'information (icône dorée sans fond, libellé, valeur), comme sur
+/// la fiche d'une commande.
+class _PInfoRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final int? maxLines;
+
+  const _PInfoRow({required this.icon, required this.label, required this.value, this.maxLines = 2});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 28, child: Icon(icon, color: _gold, size: 20)),
+            12.width,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: secondaryTextStyle(size: 14)),
+                  4.height,
+                  Text(value, style: boldTextStyle(size: 16), maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 
@@ -855,7 +948,7 @@ class _ChantiersSectionState extends State<ChantiersSection> {
                     _load();
                   })
                 : o.isActive && o.project.latitude != null
-                    ? _goldButton('Itinéraire vers le chantier', () => openChantierItinerary(context, o), icon: Icons.directions_rounded)
+                    ? _goldButton('Itinéraire vers le chantier', () => openChantierItinerary(context, o), icon: Icons.navigation_rounded)
                     : null),
           ),
         if (!widget.history) 4.height,
@@ -898,7 +991,7 @@ class _ChantierTile extends StatelessWidget {
                   Text(offer.trade, style: boldTextStyle(size: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
                   3.height,
                   Text(
-                    [p.title, date].where((t) => t.isNotEmpty).join(' · '),
+                    [p.projectType, date].where((t) => t.isNotEmpty).join(' · '),
                     style: secondaryTextStyle(size: 13),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

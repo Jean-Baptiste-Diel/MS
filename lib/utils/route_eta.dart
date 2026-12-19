@@ -13,17 +13,47 @@ class RouteEta {
   final String distanceText;  // ex. "4,3 km"
   final int distanceMeters;   // distance par la route
   final String encodedPolyline;
+  /// Moment du calcul par Google : la durée [seconds] part de là.
+  final DateTime computedAt;
 
-  const RouteEta({
+  RouteEta({
     required this.seconds,
     required this.durationText,
     required this.distanceText,
     required this.encodedPolyline,
     this.distanceMeters = 0,
-  });
+    DateTime? computedAt,
+  }) : computedAt = computedAt ?? DateTime.now();
 
-  /// Heure d'arrivée estimée, ex. "14:32".
-  String get arrivalTime => formatArrivalTime(seconds);
+  /// Arrivée prévue au dernier calcul.
+  DateTime get plannedArrival => computedAt.add(Duration(seconds: seconds));
+
+  /// L'ouvrier aurait déjà dû arriver (bouchon, arrêt…) : en attendant le
+  /// prochain calcul de Google, l'arrivée glisse (jamais une heure passée).
+  bool get isLate => DateTime.now().isAfter(plannedArrival);
+
+  /// Heure d'arrivée à afficher maintenant : au plus tôt dans une minute.
+  DateTime get arrivalAt {
+    final soonest = DateTime.now().add(const Duration(minutes: 1));
+    final planned = plannedArrival;
+    return planned.isBefore(soonest) ? soonest : planned;
+  }
+
+  /// Temps restant à l'instant (secondes), compté depuis le calcul.
+  int get remainingSeconds => arrivalAt.difference(DateTime.now()).inSeconds;
+
+  /// Temps restant lisible, ex. "12 min" ou "1 h 05".
+  String get remainingText {
+    final minutes = (remainingSeconds / 60).ceil();
+    if (minutes < 60) return '$minutes min';
+    return '${minutes ~/ 60} h ${(minutes % 60).toString().padLeft(2, '0')}';
+  }
+
+  /// Heure d'arrivée estimée, ex. "14:32" (suit le temps qui passe).
+  String get arrivalTime {
+    final a = arrivalAt;
+    return '${a.hour.toString().padLeft(2, '0')}:${a.minute.toString().padLeft(2, '0')}';
+  }
 
   /// Tracé de l'itinéraire (décodé depuis la polyline Google).
   List<LatLng> get points => decodePolyline(encodedPolyline);
@@ -60,13 +90,14 @@ List<LatLng> decodePolyline(String encoded) {
 // Entre deux appels, l'heure d'arrivée reste celle déjà calculée.
 
 /// Nouvel itinéraire seulement si l'ouvrier a bougé de plus de cette distance…
-const double kRouteRefreshMoveMeters = 1500;
+const double kRouteRefreshMoveMeters = 2000;
 
-/// … ou si le dernier calcul date de plus de ce délai (trafic qui évolue).
-const Duration kRouteMaxAge = Duration(minutes: 5);
+/// … ou si le dernier calcul date de plus de ce délai (trafic qui évolue :
+/// bouchons, arrêt), ou si l'arrivée prévue est déjà passée.
+const Duration kRouteMaxAge = Duration(minutes: 6);
 
 /// En dessous de ce délai, jamais de nouvel appel (même s'il a beaucoup bougé).
-const Duration kRouteMinInterval = Duration(seconds: 90);
+const Duration kRouteMinInterval = Duration(minutes: 3);
 
 class _CachedRoute {
   final LatLng origin;
@@ -90,16 +121,10 @@ Future<RouteEta?> fetchDrivingRoute(LatLng origin, LatLng destination) {
     final moved = Geolocator.distanceBetween(
       cached.origin.latitude, cached.origin.longitude, origin.latitude, origin.longitude,
     );
-    if (age < kRouteMinInterval || (age < kRouteMaxAge && moved < kRouteRefreshMoveMeters)) {
-      // Même heure d'arrivée qu'au dernier calcul : on retire le temps écoulé.
-      final remaining = (cached.eta.seconds - age.inSeconds).clamp(60, 1 << 30);
-      return Future.value(RouteEta(
-        seconds: remaining,
-        durationText: '${(remaining / 60).ceil()} min',
-        distanceText: cached.eta.distanceText,
-        distanceMeters: cached.eta.distanceMeters,
-        encodedPolyline: cached.eta.encodedPolyline,
-      ));
+    if (age < kRouteMinInterval ||
+        (age < kRouteMaxAge && moved < kRouteRefreshMoveMeters && !cached.eta.isLate)) {
+      // Même calcul : le temps restant se décompte depuis computedAt.
+      return Future.value(cached.eta);
     }
   }
   // Deux écrans qui demandent en même temps : un seul appel.

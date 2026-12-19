@@ -159,7 +159,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   icon: ic_ticket.iconImage(color: appTextSecondaryColor),
                   selectedIcon:
                       ic_ticket.iconImage(color: kMisonGold),
-                  label: language.booking,
+                  // Commandes passées (terminées ou annulées).
+                  label: 'Historique',
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.map_outlined, color: appTextSecondaryColor),
@@ -169,11 +170,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 if (appConfigurationStore.isEnableChat)
                   NavigationDestination(
                     icon: UnreadBadge(
-                      count: ChatUnreadStore.ordersTotal,
+                      count: ChatUnreadStore.discussionsTotal,
                       child: ic_chat.iconImage(color: appTextSecondaryColor),
                     ),
                     selectedIcon: UnreadBadge(
-                      count: ChatUnreadStore.ordersTotal,
+                      count: ChatUnreadStore.discussionsTotal,
                       child: ic_chat.iconImage(color: kMisonGold),
                     ),
                     label: language.lblChat,

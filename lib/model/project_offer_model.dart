@@ -17,6 +17,8 @@ class ProjectOffer {
   /// Place obtenue, chantier pas commencé : « Se désister » possible.
   final bool canWithdraw;
   final double? distanceKm;
+
+  /// Prix par jour du métier, fixé par l'équipe MISON (F CFA).
   final int? dailyRate;
 
   /// Adresse et position visibles : place obtenue, et 24 h avant le début

@@ -28,6 +28,9 @@ class ArtisanEtaTracker extends ChangeNotifier {
   bool _fetching = false;
   DateTime? _lastFetch;
   StreamSubscription<DocumentSnapshot>? _sub;
+  // Toutes les 30 s : heure d'arrivée réaffichée, et nouveau calcul Google si
+  // nécessaire (même sans nouvelle position : ouvrier bloqué dans un bouchon).
+  Timer? _ticker;
 
   ArtisanEtaTracker._(this.orderId, this.destination);
 
@@ -42,6 +45,7 @@ class ArtisanEtaTracker extends ChangeNotifier {
     _refs--;
     if (_refs > 0) return;
     _sub?.cancel();
+    _ticker?.cancel();
     _instances.remove(orderId);
     _disposed = true;
     dispose();
@@ -54,6 +58,11 @@ class ArtisanEtaTracker extends ChangeNotifier {
         .doc(orderId)
         .snapshots()
         .listen(_onLocation, onError: (e) => log('ArtisanEtaTracker: $e'));
+    _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_disposed || eta == null) return;
+      notifyListeners();
+      _refresh();
+    });
   }
 
   void _onLocation(DocumentSnapshot snap) {

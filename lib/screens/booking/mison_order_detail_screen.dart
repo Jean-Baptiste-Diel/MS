@@ -1077,13 +1077,20 @@ class _MisonOrderDetailScreenState extends State<MisonOrderDetailScreen> with Wi
   /// Prestation terminée, pas encore notée : le panneau s'ouvre tout seul.
   void _maybePromptRating(MisonOrder order) {
     final isClient = appStore.userType != USER_TYPE_PROVIDER;
-    if (!isClient || !order.canRate || order.id == null || !_ratePrompted.add(order.id!)) return;
+    // Client : noter l'ouvrier ; ouvrier : noter le client.
+    final canRate = isClient ? order.canRate : order.canRateClient;
+    if (!canRate || order.id == null || !_ratePrompted.add(order.id!)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) {
         _ratePrompted.remove(order.id!); // réessayé au prochain affichage
         return;
       }
-      final rated = await showMisonRateSheet(context, orderId: order.id!, artisanName: order.artisan?.fullName);
+      final rated = await showMisonRateSheet(
+        context,
+        orderId: order.id!,
+        artisanName: isClient ? order.artisan?.fullName : order.client?.fullName,
+        rateClient: !isClient,
+      );
       if (rated && mounted) {
         init();
         setState(() {});
@@ -1625,6 +1632,32 @@ class _OrderDetailBody extends StatelessWidget {
                     order: order,
                     statusColor: sColor,
                     statusLabel: order.isPendingDirectRequest ? 'En attente de réponse' : statusLabel(order.status),
+                  ),
+                  16.height,
+                ],
+
+                // ── Ouvrier : noter le client à la fin de la prestation ──────
+                if (_isArtisan && order.canRateClient && order.id != null) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final rated = await showMisonRateSheet(
+                          context,
+                          orderId: order.id!,
+                          artisanName: order.client?.fullName,
+                          rateClient: true,
+                        );
+                        if (rated) onRated();
+                      },
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: kMisonGold, width: 1.5),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      icon: const Icon(Icons.star_rounded, color: kMisonGold),
+                      label: Text('Noter le client', style: boldTextStyle(size: 15, color: kMisonGold)),
+                    ),
                   ),
                   16.height,
                 ],
@@ -2283,13 +2316,13 @@ class _ArtisanHeroCard extends StatelessWidget {
                           4.width,
                           Text('${artisan.experienceYears} ans d\'expérience', style: secondaryTextStyle(size: 14)),
                         ]),
-                      if (artisan.averageRating != null) ...[
+                      if (artisan.hasRating) ...[
                         4.height,
-                        // Appui : liste des avis laissés par les clients.
+                        // Appui : liste des avis (à partir de 3 avis).
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
-                            if (artisan.id == null) return;
+                            if (artisan.id == null || !artisan.canShowReviews) return;
                             MisonArtisanReviewsScreen(
                               artisanId: artisan.id!,
                               artisanName: '${artisan.firstName ?? ''} ${artisan.lastName ?? ''}'.trim(),
@@ -2302,11 +2335,13 @@ class _ArtisanHeroCard extends StatelessWidget {
                               '${artisan.rating.toStringAsFixed(1)} (${artisan.totalReviews ?? 0} avis)',
                               style: secondaryTextStyle(size: 14),
                             ),
-                            6.width,
-                            Text('Voir',
-                                style: boldTextStyle(size: 13, color: kMisonGold,
-                                    decoration: TextDecoration.underline,
-                                    decorationColor: kMisonGold)),
+                            if (artisan.canShowReviews) ...[
+                              6.width,
+                              Text('Voir',
+                                  style: boldTextStyle(size: 13, color: kMisonGold,
+                                      decoration: TextDecoration.underline,
+                                      decorationColor: kMisonGold)),
+                            ],
                           ]),
                         ),
                       ],
@@ -3619,7 +3654,7 @@ class _LiveTrackingCardState extends State<_LiveTrackingCard> {
                           4.height,
                           Row(
                             children: [
-                              if (!widget.forArtisan && artisan.averageRating != null) ...[
+                              if (!widget.forArtisan && artisan.hasRating) ...[
                                 Icon(Icons.star_rounded, size: 13, color: ratingBarColor),
                                 3.width,
                                 Text(artisan.rating.toStringAsFixed(1), style: secondaryTextStyle(size: 14)),
