@@ -685,7 +685,7 @@ class _ProjectOfferDetailScreenState extends State<ProjectOfferDetailScreen> {
           if (o.isMine && o.project.notes.isNotEmpty) ...[
             16.height,
             _PInfoCard(children: [
-              _PInfoRow(icon: Icons.sticky_note_2_outlined, label: 'Notes du client', value: o.project.notes, maxLines: null),
+              _PInfoRow(icon: Icons.notes_rounded, label: 'Notes du client', value: o.project.notes, maxLines: null),
             ]),
           ],
         ],
@@ -706,8 +706,8 @@ class _ProjectOfferDetailScreenState extends State<ProjectOfferDetailScreen> {
         _PInfoRow(icon: Icons.calendar_today_rounded, label: 'Début', value: DateFormat('EEEE d MMMM yyyy', 'fr_FR').format(p.start!)),
         _PInfoRow(icon: Icons.access_time_rounded, label: 'Heure', value: DateFormat('HH:mm').format(p.start!)),
       ],
-      if (p.duration.isNotEmpty) _PInfoRow(icon: Icons.timelapse_rounded, label: 'Durée', value: p.duration),
-      if (days.isNotEmpty) _PInfoRow(icon: Icons.event_repeat_rounded, label: 'Jours de travail', value: days),
+      if (p.duration.isNotEmpty) _PInfoRow(icon: Icons.timer_outlined, label: 'Durée', value: p.duration),
+      if (days.isNotEmpty) _PInfoRow(icon: Icons.calendar_month_rounded, label: 'Jours de travail', value: days),
       if (o.dailyRate != null && o.dailyRate! > 0)
         _PInfoRow(
           icon: Icons.payments_outlined,
