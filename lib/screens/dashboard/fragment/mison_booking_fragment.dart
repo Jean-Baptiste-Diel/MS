@@ -53,7 +53,8 @@ class _MiseEnRelationTab extends StatefulWidget {
 class _MiseEnRelationTabState extends State<_MiseEnRelationTab>
     with AutomaticKeepAliveClientMixin, AutoRefreshMixin {
   late Future<MisonOrderResponse> _future;
-  String? _selectedStatus;
+  /// Filtre choisi : « Terminé » par défaut (null : Tous).
+  String? _selectedStatus = 'COMPLETED';
   UniqueKey _key = UniqueKey();
 
   /// Nombre de filtres toujours visibles ; les autres s'affichent avec « + ».
@@ -86,11 +87,6 @@ class _MiseEnRelationTabState extends State<_MiseEnRelationTab>
     'COMPLETED': {'COMPLETED'},
     'CANCELLED': {'CANCELLED', 'REJECTED'},
   };
-
-  bool _isFinished(MisonOrder o) {
-    final status = (o.status ?? '').trim().toUpperCase();
-    return _filterStatuses['COMPLETED']!.contains(status) || _filterStatuses['CANCELLED']!.contains(status);
-  }
 
   bool _matchesFilter(MisonOrder o) {
     final status = (o.status ?? '').trim().toUpperCase();
@@ -288,9 +284,8 @@ class _MiseEnRelationTabState extends State<_MiseEnRelationTab>
               onRetry: () => setState(() => _load()),
             ),
             onSuccess: (response) {
-              // Historique : seulement les commandes terminées ou annulées
-              // (celles en cours, en paiement… sont sur l'accueil).
-              final all = (response.data ?? []).where(_isFinished).toList();
+              // Historique : toutes les commandes ; filtres Terminé / Annulé.
+              final all = response.data ?? [];
               final orders = _selectedStatus == null
                   ? all
                   : all.where(_matchesFilter).toList();
@@ -299,10 +294,10 @@ class _MiseEnRelationTabState extends State<_MiseEnRelationTab>
                 return AppEmptyState(
                   type: AppEmptyStateType.empty,
                   title: _selectedStatus == null
-                      ? 'Aucune commande terminée ou annulée'
+                      ? 'Aucune commande'
                       : 'Aucune commande avec ce statut',
                   subtitle: _selectedStatus == null
-                      ? 'Vos commandes en cours sont sur l\'accueil'
+                      ? 'Vous n\'avez pas encore de commande'
                       : null,
                 );
               }
