@@ -38,6 +38,8 @@ class MisonArtisanNavigationScreen extends StatefulWidget {
   final String serviceAddress;
   final double destLat;
   final double destLng;
+  /// Commande suivie ; vide pour un chantier (projet du site) : pas de
+  /// position partagée ni d'arrivée signalée, simple itinéraire.
   final String orderId;
   /// Joindre le client sans quitter la carte (ex. arrivé, mais il ne le voit pas).
   final VoidCallback? onCall;
@@ -239,14 +241,16 @@ class _MisonArtisanNavigationScreenState
     });
 
     // Firestore — continue d'envoyer même pendant la navigation
-    FirebaseFirestore.instance
-        .collection('artisan_locations')
-        .doc(widget.orderId)
-        .set({
-      'lat': pos.latitude,
-      'lng': pos.longitude,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    if (widget.orderId.isNotEmpty) {
+      FirebaseFirestore.instance
+          .collection('artisan_locations')
+          .doc(widget.orderId)
+          .set({
+        'lat': pos.latitude,
+        'lng': pos.longitude,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
 
     if (_isFollowing) {
       _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(pos.latitude, pos.longitude), _zoom));
@@ -271,7 +275,7 @@ class _MisonArtisanNavigationScreenState
       });
       _speak('Vous êtes arrivé à destination');
       // Serveur : fin de la mini-carte, « Commencer la prestation » disponible.
-      ArtisanArrivalReporter.markArrived(widget.orderId);
+      if (widget.orderId.isNotEmpty) ArtisanArrivalReporter.markArrived(widget.orderId);
       return;
     }
 

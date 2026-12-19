@@ -16,6 +16,7 @@ import 'package:booking_system_flutter/network/rest_apis.dart';
 import 'package:booking_system_flutter/screens/booking/mison_order_detail_screen.dart';
 import 'package:booking_system_flutter/screens/dashboard/fragment/profile_fragment.dart';
 import 'package:booking_system_flutter/screens/notification/notification_screen.dart';
+import 'package:booking_system_flutter/screens/project_offers/project_offers_screen.dart';
 import 'package:booking_system_flutter/screens/support_chat/support_chat_screen.dart';
 import 'package:booking_system_flutter/utils/colors.dart';
 import 'package:booking_system_flutter/utils/constant.dart';
@@ -224,8 +225,10 @@ class _ArtisanHomeFragmentState extends State<ArtisanHomeFragment> with AutoRefr
           _scrollController.offset > (_expandedHeight - _toolbarHeight);
       if (collapsed != _isCollapsed) setState(() => _isCollapsed = collapsed);
     });
+    // Notification reçue (recherche élargie, commande prise…) : mise à jour
+    // silencieuse, sans tout effacer le temps du chargement.
     LiveStream().on(LIVESTREAM_ARTISAN_HOME_REFRESH, (_) {
-      if (mounted) setState(() => _load());
+      if (mounted) onAutoRefresh();
     });
     startAutoRefresh();
     // Position envoyée tout de suite (ouverture, retour dans l'app), puis
@@ -859,6 +862,8 @@ class _DashboardBodyState extends State<_DashboardBody> {
         emptySubtitle = 'Aucune commande ne vous a été assignée pour le moment.';
     }
 
+    final hideHistory = _filter == null && history.isEmpty && newOrder != null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -875,6 +880,9 @@ class _DashboardBodyState extends State<_DashboardBody> {
             ],
           ),
         ),
+
+        // ── Chantiers (projets du site) : offres à accepter, chantiers obtenus
+        const ProjectOffersBanner(),
 
         // ── Nouvelle commande (la plus récente proposée), en grand
         if (newOrder != null)
@@ -973,7 +981,9 @@ class _DashboardBodyState extends State<_DashboardBody> {
           ),
         ],
 
-        // ── Historique (récent ou filtré par une carte)
+        // ── Historique (récent ou filtré par une carte). Commande disponible
+        //    et aucune commande récente : rien (ni titre ni « Aucune commande »).
+        if (!hideHistory)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 28, 16, 12),
           child: Row(
@@ -999,7 +1009,9 @@ class _DashboardBodyState extends State<_DashboardBody> {
           ),
         ),
 
-        if (history.isEmpty)
+        if (hideHistory)
+          32.height
+        else if (history.isEmpty)
           AppEmptyState(
             type: AppEmptyStateType.empty,
             title: 'Aucune commande',
@@ -1521,7 +1533,7 @@ class _ArtisanOrdersFragmentState extends State<ArtisanOrdersFragment>
     _load();
     _fetchPosition();
     LiveStream().on(LIVESTREAM_ARTISAN_ORDERS_REFRESH, (_) {
-      if (mounted) _reload();
+      if (mounted) onAutoRefresh(); // silencieux : la liste reste affichée
     });
     startAutoRefresh();
   }
@@ -1824,6 +1836,8 @@ class _ArtisanOrdersFragmentState extends State<ArtisanOrdersFragment>
                 tabLabel: 'Missions',
                 buildCard: _buildMissionCard,
                 onReload: _reload,
+                // Chantiers obtenus (projets du site), avant les commandes.
+                header: (empty) => ChantiersSection(whenEmpty: empty),
               ),
               // ── Onglet « Historique » : ses commandes terminées ou annulées
               _OrderTab(
@@ -1834,6 +1848,7 @@ class _ArtisanOrdersFragmentState extends State<ArtisanOrdersFragment>
                 buildCard: _buildCard,
                 onReload: _reload,
                 grouped: true,
+                header: (empty) => ChantiersSection(history: true, whenEmpty: empty),
               ),
             ],
           ),
@@ -1858,6 +1873,9 @@ class _OrderTab extends StatefulWidget {
   final bool grouped;
   /// Ordre d'affichage (sinon celui du serveur).
   final int Function(MisonOrder, MisonOrder)? sort;
+  /// En tête de liste (chantiers de l'ouvrier). [empty] : « Aucune commande »,
+  /// à afficher seulement s'il n'y a ni commande ni chantier.
+  final Widget Function(Widget? empty)? header;
 
   const _OrderTab({
     Key? key,
@@ -1868,6 +1886,7 @@ class _OrderTab extends StatefulWidget {
     required this.onReload,
     this.grouped = false,
     this.sort,
+    this.header,
   }) : super(key: key);
 
   @override
@@ -1884,7 +1903,8 @@ class _OrderTabState extends State<_OrderTab> with AutomaticKeepAliveClientMixin
     return FutureBuilder<MisonOrderResponse>(
       future: widget.future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        // Chargement : seulement la première fois (sinon la liste reste affichée).
+        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
           return const MisonPageLoader();
         }
         if (snapshot.hasError) {
@@ -1900,7 +1920,24 @@ class _OrderTabState extends State<_OrderTab> with AutomaticKeepAliveClientMixin
         return RefreshIndicator(
           color: _brandGold,
           onRefresh: () async => widget.onReload(),
-          child: filtered.isEmpty
+          child: filtered.isEmpty && widget.header != null
+              ? ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                  children: [
+                    // Chantier présent : pas de « Aucune commande ».
+                    widget.header!(SizedBox(
+                      height: 360,
+                      child: AppEmptyState(
+                        type: AppEmptyStateType.empty,
+                        title: 'Aucune commande',
+                        subtitle: 'Aucune commande dans "${widget.tabLabel}" pour le moment.',
+                        retryLabel: 'Actualiser',
+                        onRetry: widget.onReload,
+                      ),
+                    )),
+                  ],
+                )
+              : filtered.isEmpty
               ? CustomScrollView(
                   slivers: [
                     SliverFillRemaining(
@@ -1917,13 +1954,22 @@ class _OrderTabState extends State<_OrderTab> with AutomaticKeepAliveClientMixin
               : widget.grouped
                   ? ListView(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                      children: [_GroupedList(children: [for (final o in filtered) widget.buildCard(o)])],
+                      children: [
+                        if (widget.header != null) widget.header!(null),
+                        _GroupedList(children: [for (final o in filtered) widget.buildCard(o)]),
+                      ],
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                      itemCount: filtered.length,
+                      itemCount: filtered.length + (widget.header != null ? 1 : 0),
                       separatorBuilder: (_, __) => 12.height,
-                      itemBuilder: (_, i) => widget.buildCard(filtered[i]),
+                      itemBuilder: (_, i) {
+                        if (widget.header != null) {
+                          if (i == 0) return widget.header!(null);
+                          return widget.buildCard(filtered[i - 1]);
+                        }
+                        return widget.buildCard(filtered[i]);
+                      },
                     ),
         );
       },

@@ -1,3 +1,4 @@
+import 'package:booking_system_flutter/model/project_offer_model.dart';
 import 'package:booking_system_flutter/services/chat_unread_store.dart';
 import 'package:booking_system_flutter/utils/log_redact.dart';
 import 'package:nb_utils/nb_utils.dart' as nb_log show log;
@@ -1514,4 +1515,35 @@ Future<MisonActionResponse> declarePaidCash(String orderId) async {
   final result = MisonActionResponse.fromJson(await handleResponse(response));
   _orderChanged(orderId);
   return result;
+}
+
+
+// ── Offres de chantier (projets du site, côté ouvrier) ─────────────────────
+
+/// GET /api/project-offers : offres reçues (à accepter, acceptées, récentes).
+Future<List<ProjectOffer>> getProjectOffers() async {
+  final res = await handleResponse(await buildHttpResponse('project-offers', method: HttpMethodType.GET));
+  final list = (res is Map ? res['data'] : null) as List? ?? [];
+  return list.map((e) => ProjectOffer.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+}
+
+/// POST /api/project-offers/{id}/withdraw : l'ouvrier se désiste, sa place
+/// redevient disponible pour les autres.
+Future<ProjectOffer> withdrawProjectOffer(String offerId) => _projectOfferAction(offerId, 'withdraw');
+
+Future<ProjectOffer> _projectOfferAction(String offerId, String action) async {
+  final response = await buildHttpResponse(
+    'project-offers/$offerId/$action',
+    method: HttpMethodType.POST,
+  );
+  if (response.statusCode == 409) {
+    String message = "Cette offre n'est plus disponible.";
+    try {
+      final body = jsonDecode(response.body);
+      if (body is Map && body['message'] != null) message = body['message'].toString();
+    } catch (_) {}
+    throw message;
+  }
+  final res = await handleResponse(response);
+  return ProjectOffer.fromJson(Map<String, dynamic>.from((res as Map)['data'] as Map));
 }

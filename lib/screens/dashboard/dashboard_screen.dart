@@ -159,7 +159,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   icon: ic_ticket.iconImage(color: appTextSecondaryColor),
                   selectedIcon:
                       ic_ticket.iconImage(color: kMisonGold),
-                  label: language.booking,
+                  // Commandes passées (terminées ou annulées).
+                  label: 'Historique',
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.map_outlined, color: appTextSecondaryColor),

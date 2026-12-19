@@ -1,3 +1,4 @@
+import 'package:booking_system_flutter/screens/project_offers/project_offers_screen.dart';
 import 'package:booking_system_flutter/utils/call_status.dart';
 import 'package:booking_system_flutter/services/chat_unread_store.dart';
 import 'package:booking_system_flutter/utils/log_redact.dart';
@@ -326,6 +327,11 @@ void _handleForegroundMessage(RemoteMessage message) {
     return;
   }
 
+  // Offre de chantier (nouvelle, place libérée, ajout ou retrait par l'équipe).
+  if (message.data['type'] == 'PROJECT_OFFER') {
+    LiveStream().emit(LIVESTREAM_PROJECT_OFFERS_REFRESH, message.data['offer_id']?.toString() ?? '');
+  }
+
   // Rafraîchit les listes pour tout autre type de FCM lié aux commandes.
   emitOrderListRefresh();
 
@@ -439,6 +445,12 @@ void handleNotificationClick(RemoteMessage message) {
     // L'équipe voit que la notification a été ouverte (messages groupés).
     markChatMessageOpened(message.data['message_id']?.toString() ?? '');
     navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => const SupportChatScreen()));
+    return;
+  }
+
+  // Offre de chantier : l'écran « Chantiers ».
+  if (message.data['type'] == 'PROJECT_OFFER') {
+    ProjectOffersScreen.open(navigatorKey.currentState, offerId: message.data['offer_id']?.toString());
     return;
   }
 

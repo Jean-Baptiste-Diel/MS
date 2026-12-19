@@ -72,11 +72,7 @@ class _MiseEnRelationTabState extends State<_MiseEnRelationTab>
   final List<Map<String, String>> _filters = const [
     // « Tous » : sélectionné (en couleur) quand aucun statut n'est choisi
     {'value': '', 'label': 'Tous'},
-    // Libellés courts pour que les 4 premiers tiennent sur une ligne
-    {'value': 'PENDING', 'label': 'Recherche'},
-    {'value': 'ACCEPTED', 'label': 'Trouvé'},
-    {'value': 'IN_PROGRESS', 'label': 'En cours'},
-    {'value': 'PAYMENT', 'label': 'Paiement'},
+    // Seulement les commandes passées : terminées ou annulées.
     {'value': 'COMPLETED', 'label': 'Terminé'},
     {'value': 'CANCELLED', 'label': 'Annulé'},
   ];
@@ -91,6 +87,11 @@ class _MiseEnRelationTabState extends State<_MiseEnRelationTab>
     'CANCELLED': {'CANCELLED', 'REJECTED'},
   };
 
+  bool _isFinished(MisonOrder o) {
+    final status = (o.status ?? '').trim().toUpperCase();
+    return _filterStatuses['COMPLETED']!.contains(status) || _filterStatuses['CANCELLED']!.contains(status);
+  }
+
   bool _matchesFilter(MisonOrder o) {
     final status = (o.status ?? '').trim().toUpperCase();
     return _filterStatuses[_selectedStatus]?.contains(status) ?? false;
@@ -103,8 +104,9 @@ class _MiseEnRelationTabState extends State<_MiseEnRelationTab>
   void initState() {
     super.initState();
     _load();
+    // Notification reçue : mise à jour silencieuse (la liste reste affichée).
     LiveStream().on(LIVESTREAM_ORDERS_LIST_REFRESH, (_) {
-      if (mounted) setState(() => _load());
+      if (mounted) onAutoRefresh();
     });
     startAutoRefresh();
   }
@@ -286,7 +288,9 @@ class _MiseEnRelationTabState extends State<_MiseEnRelationTab>
               onRetry: () => setState(() => _load()),
             ),
             onSuccess: (response) {
-              final all = response.data ?? [];
+              // Historique : seulement les commandes terminées ou annulées
+              // (celles en cours, en paiement… sont sur l'accueil).
+              final all = (response.data ?? []).where(_isFinished).toList();
               final orders = _selectedStatus == null
                   ? all
                   : all.where(_matchesFilter).toList();
@@ -295,10 +299,10 @@ class _MiseEnRelationTabState extends State<_MiseEnRelationTab>
                 return AppEmptyState(
                   type: AppEmptyStateType.empty,
                   title: _selectedStatus == null
-                      ? 'Aucune commande'
+                      ? 'Aucune commande terminée ou annulée'
                       : 'Aucune commande avec ce statut',
                   subtitle: _selectedStatus == null
-                      ? 'Vous n\'avez pas encore de commande'
+                      ? 'Vos commandes en cours sont sur l\'accueil'
                       : null,
                 );
               }
