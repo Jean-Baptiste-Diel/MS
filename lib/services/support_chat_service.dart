@@ -18,7 +18,7 @@ const String _CONVERSATIONS_ENDPOINT = '${BASE_URL}chat/conversations';
 /// refused : message non envoyé à cause de son contenu (numéro de téléphone),
 /// affiché comme un message supprimé sur WhatsApp.
 enum MessageStatus { sent, pending, failed, refused }
-enum MessageType { text, image, audio, video, call }
+enum MessageType { text, image, audio, video, call, document }
 
 
 /// Message refusé parce qu'il contient un numéro de téléphone.
@@ -31,6 +31,8 @@ class SupportChatMessage {
   final String? imageUrl;     // URL pré-signée pour afficher l'image
   final String? audioUrl;     // URL pré-signée pour lire la note vocale
   final String? videoUrl;     // URL pré-signée pour lire la vidéo
+  final String? documentUrl;  // URL pré-signée d'un document PDF (ex. devis)
+  final String? documentName; // nom affiché du document
   final Uint8List? localBytes; // bytes locaux pour preview avant upload
   final String senderName;
   final bool isMe;
@@ -52,6 +54,8 @@ class SupportChatMessage {
     this.imageUrl,
     this.audioUrl,
     this.videoUrl,
+    this.documentUrl,
+    this.documentName,
     this.localBytes,
     required this.senderName,
     required this.isMe,
@@ -83,6 +87,7 @@ class SupportChatMessage {
   bool get isAudio => messageType == MessageType.audio;
   bool get isVideo => messageType == MessageType.video;
   bool get isCall => messageType == MessageType.call;
+  bool get isDocument => messageType == MessageType.document;
 
   /// Appel : "completed:<secondes>", "missed" ou "declined" (voir le serveur).
   String get callOutcome => content.split(':').first;
@@ -98,6 +103,8 @@ class SupportChatMessage {
       imageUrl: json['image_url']?.toString(),
       audioUrl: json['audio_url']?.toString(),
       videoUrl: json['video_url']?.toString(),
+      documentUrl: json['document_url']?.toString(),
+      documentName: json['document_name']?.toString(),
       senderName: json['sender_name']?.toString() ?? '',
       isMe: senderId == appStore.uid,
       createdAt: json['created_at'] != null
@@ -121,6 +128,8 @@ class SupportChatMessage {
         'image_url': imageUrl,
         'audio_url': audioUrl,
         'video_url': videoUrl,
+        'document_url': documentUrl,
+        'document_name': documentName,
         'sender_name': senderName,
         'is_me': isMe,
         'created_at': createdAt.toIso8601String(),
@@ -138,6 +147,8 @@ class SupportChatMessage {
         imageUrl: json['image_url']?.toString(),
         audioUrl: json['audio_url']?.toString(),
         videoUrl: json['video_url']?.toString(),
+        documentUrl: json['document_url']?.toString(),
+        documentName: json['document_name']?.toString(),
         senderName: json['sender_name']?.toString() ?? '',
         isMe: json['is_me'] == true,
         createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '') ?? DateTime.now(),

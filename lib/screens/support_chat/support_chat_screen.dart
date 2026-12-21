@@ -29,6 +29,7 @@ import 'package:intl/intl.dart';
 import 'package:nb_utils/nb_utils.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 
 import 'voice_note_player.dart';
 
@@ -808,6 +809,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                 ? _buildImageContent(msg)
                 : msg.isVideo
                 ? _buildVideoContent(msg)
+                : msg.isDocument
+                ? _buildDocumentContent(msg)
                 : msg.isAudio
                     ? VoiceNotePlayer(
                         url: (msg.audioUrl != null && msg.audioUrl!.isNotEmpty)
@@ -881,6 +884,39 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
           ),
         ],
         ),
+      ),
+    );
+  }
+
+  /// Document PDF envoyé par MISON (ex. un devis) : touché, il s'ouvre.
+  Widget _buildDocumentContent(SupportChatMessage msg) {
+    final name = (msg.documentName != null && msg.documentName!.isNotEmpty) ? msg.documentName! : 'Document PDF';
+    return InkWell(
+      onTap: () {
+        final url = msg.documentUrl;
+        if (url == null || url.isEmpty) {
+          TopToast.show(message: 'Document indisponible pour le moment.', type: TopToastType.error);
+          return;
+        }
+        commonLaunchUrl(url, launchMode: LaunchMode.externalApplication);
+      },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.picture_as_pdf_outlined, color: Colors.white, size: 30),
+          10.width,
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(name, style: boldTextStyle(color: Colors.white, size: 14), maxLines: 2, overflow: TextOverflow.ellipsis),
+                2.height,
+                Text('PDF · Toucher pour ouvrir', style: secondaryTextStyle(color: Colors.white70, size: 12)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

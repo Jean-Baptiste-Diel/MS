@@ -339,6 +339,9 @@ class _SupportTile extends StatelessWidget {
       case 'call':
         text = 'Appel';
         break;
+      case 'document':
+        text = 'Document PDF';
+        break;
       default:
         text = (last['content'] ?? '').toString().replaceAll('\n', ' ');
     }
@@ -355,6 +358,8 @@ class _SupportTile extends StatelessWidget {
         return Icons.mic_rounded;
       case 'call':
         return Icons.call_rounded;
+      case 'document':
+        return Icons.picture_as_pdf_outlined;
       default:
         return null;
     }
