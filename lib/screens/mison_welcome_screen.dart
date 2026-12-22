@@ -18,9 +18,35 @@ class MisonWelcomeScreen extends StatefulWidget {
 
 class _MisonWelcomeScreenState extends State<MisonWelcomeScreen>
     with SingleTickerProviderStateMixin {
+  // Même animation que l'écran de démarrage (symbole, nom, trait doré), en
+  // version claire pour le fond sombre ; le bouton apparaît ensuite.
+  static const Color _brandGold = Color(0xFFC49716);
+
+  // Logo en blanc et doré sur le fond sombre, à partir des images de l'app
+  // (pas de nouvelle image : un patch Shorebird n'ajoute pas d'images) :
+  // le gris foncé (58, 58, 58) devient blanc, le doré reste doré.
+  static const List<double> _symbolMatrix = [
+    -0.3493, 0, 0, 0, 275.26, // doré (204, 153, 0)
+    0, -1.0737, 0, 0, 317.27,
+    0, 0, 4.3966, 0, 0,
+    0, 0, 0, 1, 0,
+  ];
+  static const List<double> _textMatrix = [
+    -0.4275, 0, 0, 0, 279.80, // doré (196, 151, 22)
+    0, -1.1183, 0, 0, 319.86,
+    0, 0, 6.4722, 0, -120.39,
+    0, 0, 0, 1, 0,
+  ];
+
+  static Widget _light(Widget image, List<double> matrix) =>
+      ColorFiltered(colorFilter: ColorFilter.matrix(matrix), child: image);
   late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
-  late Animation<double> _scaleAnimation;
+  late Animation<double> _symbolScale;
+  late Animation<double> _symbolFade;
+  late Animation<double> _textFade;
+  late Animation<Offset> _textSlide;
+  late Animation<double> _lineWidth;
+  late Animation<double> _buttonFade;
 
   @override
   void initState() {
@@ -39,25 +65,19 @@ class _MisonWelcomeScreenState extends State<MisonWelcomeScreen>
   }
 
   void _setupAnimations() {
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: const Interval(0.0, 0.6, curve: Curves.easeOut),
-      ),
-    );
-
-    _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: const Interval(0.2, 0.8, curve: Curves.elasticOut),
-      ),
-    );
-
+    _animationController = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+    Animation<double> part(double from, double to, Curve curve) =>
+        CurvedAnimation(parent: _animationController, curve: Interval(from, to, curve: curve));
+    // 1) le symbole « M » grossit et apparaît
+    _symbolScale = Tween<double>(begin: 0.5, end: 1).animate(part(0.0, 0.37, Curves.easeOutBack));
+    _symbolFade = part(0.0, 0.25, Curves.easeIn);
+    // 2) « MISON » monte en fondu
+    _textFade = part(0.29, 0.57, Curves.easeOut);
+    _textSlide = Tween<Offset>(begin: const Offset(0, 0.6), end: Offset.zero).animate(part(0.29, 0.61, Curves.easeOutCubic));
+    // 3) un trait doré se dessine sous le nom
+    _lineWidth = part(0.53, 0.82, Curves.easeInOut);
+    // 4) le bouton « Commencer »
+    _buttonFade = part(0.75, 1.0, Curves.easeOut);
     _animationController.forward();
   }
 
@@ -117,48 +137,42 @@ class _MisonWelcomeScreenState extends State<MisonWelcomeScreen>
               children: [
                 const Spacer(flex: 2),
 
-                // Logo and title
+                // Logo : symbole, nom et trait doré (comme au démarrage).
+                FadeTransition(
+                  opacity: _symbolFade,
+                  child: ScaleTransition(
+                    scale: _symbolScale,
+                    child: _light(Image.asset('assets/logo/logo_symbol.png', width: 96), _symbolMatrix),
+                  ),
+                ),
+                22.height,
+                ClipRect(
+                  child: SlideTransition(
+                    position: _textSlide,
+                    child: FadeTransition(
+                      opacity: _textFade,
+                      child: _light(Image.asset('assets/logo/logo_text.png', width: 220), _textMatrix),
+                    ),
+                  ),
+                ),
+                14.height,
                 AnimatedBuilder(
-                  animation: _animationController,
-                  builder: (context, child) {
-                    return Opacity(
-                      opacity: _fadeAnimation.value,
-                      child: Transform.scale(
-                        scale: _scaleAnimation.value,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Logo
-                            Image.asset(
-                              appLogo,
-                              height: 100,
-                              width: 100,
-                            ),
-                            24.height,
-                            // App name
-                            Text(
-                              'MISON',
-                              style: boldTextStyle(
-                                size: 42,
-                                color: Colors.white,
-                                letterSpacing: 2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+                  animation: _lineWidth,
+                  builder: (_, __) => Container(
+                    width: 70 * _lineWidth.value,
+                    height: 3,
+                    decoration: BoxDecoration(color: _brandGold, borderRadius: BorderRadius.circular(2)),
+                  ),
                 ),
 
                 const Spacer(flex: 3),
 
                 // Commencer button
                 AnimatedBuilder(
-                  animation: _animationController,
+                  animation: _buttonFade,
                   builder: (context, child) {
                     return Opacity(
-                      opacity: _fadeAnimation.value,
+                      opacity: _buttonFade.value,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 32),
                         child: SizedBox(
