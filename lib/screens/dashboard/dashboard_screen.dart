@@ -1,5 +1,6 @@
 import 'package:booking_system_flutter/utils/client_order_lock.dart';
 import 'package:booking_system_flutter/component/mandatory_audio_dialog.dart' show showOpeningAudio;
+import 'package:booking_system_flutter/component/opening_popup.dart';
 import 'package:booking_system_flutter/component/unread_badge.dart';
 import 'package:booking_system_flutter/services/chat_unread_store.dart';
 import 'package:booking_system_flutter/component/mison_app_bar.dart';
@@ -46,7 +47,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Future.delayed(const Duration(seconds: 1), ClientOrderLock.start);
     // À l'ouverture : la note d'ouverture du back-office (client ou ouvrier),
     // s'il y en a une (les autorisations sont demandées avant, au lancement).
-    Future.delayed(const Duration(milliseconds: 1500), showOpeningAudio);
+    // Avant : l'image en pop-up du back-office (clients), s'il y en a une.
+    Future.delayed(const Duration(milliseconds: 1500), () async {
+      await showOpeningPopup();
+      await showOpeningAudio();
+    });
     if (widget.redirectToBooking.validate(value: false)) {
       currentIndex = 1;
     }

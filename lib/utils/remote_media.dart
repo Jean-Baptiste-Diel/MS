@@ -33,6 +33,8 @@ class RemoteMedia {
     'sounds/ouverture_ouvrier.m4a': 'audio_ouverture_ouvrier',
     'assets/images/mison_welcome_bg.jpg': 'image_bienvenue_fond',
     'assets/images/home_banner_mison.jpg': 'image_accueil_defaut',
+    // Sans fichier dans l'app : pop-up seulement si le back-office en met une.
+    'popup:ouverture_client': 'image_popup_ouverture',
   };
 
   /// Élément → chemin du fichier téléchargé.
@@ -42,6 +44,11 @@ class RemoteMedia {
   static Map<String, String> _urls = {};
   static bool _loaded = false;
   static Future<void>? _syncing;
+
+  /// Change après chaque mise à jour : les images affichées (page de
+  /// bienvenue…) passent tout de suite au nouveau fichier, sans attendre
+  /// la prochaine ouverture de l'app.
+  static final ValueNotifier<int> changed = ValueNotifier<int>(0);
 
   static void _load() {
     if (_loaded) return;
@@ -134,6 +141,7 @@ class RemoteMedia {
       _urls = urls;
       await setValue(_prefsKey, jsonEncode(next));
       await setValue(_urlsKey, jsonEncode(urls));
+      changed.value++;
     } catch (e) {
       log('[RemoteMedia] $e');
     }
@@ -173,6 +181,14 @@ class MisonAssetImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Redessinée quand le back-office a remplacé l'image (téléchargement fini).
+    return ValueListenableBuilder<int>(
+      valueListenable: RemoteMedia.changed,
+      builder: (context, _, __) => _image(),
+    );
+  }
+
+  Widget _image() {
     final file = RemoteMedia.fileFor(asset);
     if (file != null) {
       return Image.file(
