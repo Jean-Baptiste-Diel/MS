@@ -203,16 +203,19 @@ class _MisonSliderDashboardComponentState extends State<MisonSliderDashboardComp
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Text(label, style: boldTextStyle(size: 13, color: foreground)),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Text(label, textAlign: TextAlign.center, style: boldTextStyle(size: 14, color: foreground)),
         ),
       ),
     );
   }
 
-  /// Carrousel de l'accueil, arrondi, avec une marge.
+  /// Carrousel de l'accueil, arrondi, avec une marge. Format 16:9 : une
+  /// affiche 16:9 (ex. 1280 × 720) s'affiche en entier, sans flou ; les
+  /// photos des services (3:2) remplissent le cadre, à peine recadrées.
   Widget getSliderWidget() {
-    const double sliderHeight = 190;
+    final double sliderWidth = context.width() - 32;
+    final double sliderHeight = sliderWidth * 9 / 16;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: ClipRRect(
@@ -238,58 +241,13 @@ class _MisonSliderDashboardComponentState extends State<MisonSliderDashboardComp
                               child: CachedImageWidget(
                                 url: banner['image_url']?.toString() ?? '',
                                 height: sliderHeight,
-                                width: context.width(),
+                                width: sliderWidth,
                                 fit: BoxFit.cover,
                               ),
                             );
                           },
                         )
-                      : MisonAssetImage(_fallbackBanner, height: sliderHeight, width: context.width(), fit: BoxFit.cover),
-              if (_banners.length > 1)
-                Positioned(
-                  bottom: 6,
-                  left: 8,
-                  child: DotIndicator(
-                    pageController: sliderPageController,
-                    pages: _banners,
-                    indicatorColor: kMisonGold,
-                    unselectedIndicatorColor: white,
-                    currentBoxShape: BoxShape.rectangle,
-                    boxShape: BoxShape.rectangle,
-                    borderRadius: radius(16),
-                    currentBorderRadius: radius(16),
-                    currentDotSize: 70,
-                    currentDotWidth: 20,
-                    dotSize: 40,
-                  ).scale(scale: 0.4),
-                ),
-              // Visiteur sans compte : « Se connecter » et « S'inscrire » sur le carrousel.
-              Positioned(
-                right: 12,
-                bottom: 12,
-                child: Observer(
-                  builder: (_) => appStore.isLoggedIn
-                      ? const SizedBox.shrink()
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _authButton(
-                              'Se connecter',
-                              background: Colors.white,
-                              foreground: kMisonDark,
-                              onTap: () => SignInScreen().launch(context),
-                            ),
-                            8.width,
-                            _authButton(
-                              "S'inscrire",
-                              background: kMisonGold,
-                              foreground: Colors.white,
-                              onTap: () => const ProfileSelectionScreen().launch(context),
-                            ),
-                          ],
-                        ),
-                ),
-              ),
+                      : MisonAssetImage(_fallbackBanner, height: sliderHeight, width: sliderWidth, fit: BoxFit.cover),
             ],
           ),
         ),
@@ -303,6 +261,36 @@ class _MisonSliderDashboardComponentState extends State<MisonSliderDashboardComp
       children: [
         8.height,
         getSliderWidget(),
+        // Visiteur sans compte : « Se connecter » et « S'inscrire » sous le
+        // carrousel (par-dessus, ils cachaient le texte des affiches).
+        Observer(
+          builder: (_) => appStore.isLoggedIn
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _authButton(
+                          'Se connecter',
+                          background: Colors.white,
+                          foreground: kMisonDark,
+                          onTap: () => SignInScreen().launch(context),
+                        ),
+                      ),
+                      12.width,
+                      Expanded(
+                        child: _authButton(
+                          "S'inscrire",
+                          background: kMisonGold,
+                          foreground: Colors.white,
+                          onTap: () => const ProfileSelectionScreen().launch(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
         // Vraie barre de recherche (comme dans « Rechercher un service ») :
         // on tape ici, la validation ouvre les résultats.
         Padding(
